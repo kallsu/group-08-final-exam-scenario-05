@@ -1,0 +1,1015 @@
+{
+  "scenario_id": "S05",
+  "title": "Electric Car Management",
+  "device_behaviours": [
+    {
+      "id": "S05-B01",
+      "sensor_type": "battery_charge %",
+      "actuator_type": "charging switch",
+      "condition": "charge reaches target 80%",
+      "command": "stop charging",
+      "reported_state": "off",
+      "simulated_effect": "battery charge remains at 80%",
+      "verification": "Inject S05-X01, send authorised network command and inspect report/effect for CAR-01."
+    },
+    {
+      "id": "S05-B02",
+      "sensor_type": "charging_power kW",
+      "actuator_type": "charging-power controller",
+      "condition": "power exceeds 7 kW",
+      "command": "limit power",
+      "reported_state": "limited",
+      "simulated_effect": "charging power falls to 7 kW",
+      "verification": "Inject S05-X02, send authorised network command and inspect report/effect for CAR-01."
+    },
+    {
+      "id": "S05-B03",
+      "sensor_type": "charger_temperature deg C",
+      "actuator_type": "cooling fan",
+      "condition": "temperature above 40 deg C",
+      "command": "start fan",
+      "reported_state": "on",
+      "simulated_effect": "charger temperature falls to 42 deg C",
+      "verification": "Inject S05-X03, send authorised network command and inspect report/effect for CAR-01."
+    },
+    {
+      "id": "S05-B04",
+      "sensor_type": "connector_status enum",
+      "actuator_type": "connector lock",
+      "condition": "active charging session",
+      "command": "lock connector",
+      "reported_state": "locked",
+      "simulated_effect": "connector cannot be removed while charging",
+      "verification": "Inject S05-X04, send authorised network command and inspect report/effect for CAR-01."
+    }
+  ],
+  "workflow_rules": [
+    {
+      "id": "S05-G01",
+      "description": "target-charge stop",
+      "inputs": [
+        "battery reaches 80%"
+      ],
+      "output": "charging switch off",
+      "verification": "Run S05-C05; inspect SQL/browser status and report."
+    },
+    {
+      "id": "S05-G02",
+      "description": "power limit",
+      "inputs": [
+        "power exceeds 7 kW"
+      ],
+      "output": "controller limits to 7 kW",
+      "verification": "Run S05-C06; inspect SQL/browser status and report."
+    },
+    {
+      "id": "S05-G03",
+      "description": "charger cooling",
+      "inputs": [
+        "temperature above 40 deg C"
+      ],
+      "output": "fan on",
+      "verification": "Run S05-C07; inspect SQL/browser status and report."
+    },
+    {
+      "id": "S05-G04",
+      "description": "reservation collision",
+      "inputs": [
+        "CAR-01 and CAR-02 request CHARGER-01 at same slot"
+      ],
+      "output": "first confirmed reservation wins; second rejected",
+      "verification": "Run S05-C08; inspect SQL/browser status and report."
+    },
+    {
+      "id": "S05-G05",
+      "description": "session and connector",
+      "inputs": [
+        "session active then complete"
+      ],
+      "output": "connector locked when active and unlocked after completion",
+      "verification": "Run S05-C09; inspect SQL/browser status and report."
+    }
+  ],
+  "public_cases": [
+    {
+      "id": "S05-C01",
+      "requirement_ids": [
+        "S05-R01"
+      ],
+      "given": "Synthetic CAR-01 battery_charge is 80 %, satisfying charge reaches target 80%.",
+      "when": "Inject S05-X01 and issue authorised stop charging command.",
+      "then": "charging switch reports off; battery charge remains at 80%; SQL and browser show 80 % with source event ID.",
+      "fixture_ids": [
+        "S05-X01"
+      ],
+      "check_ids": [
+        "F01",
+        "F17",
+        "F18"
+      ]
+    },
+    {
+      "id": "S05-C02",
+      "requirement_ids": [
+        "S05-R02"
+      ],
+      "given": "Synthetic CAR-01 charging_power is 8 kW, satisfying power exceeds 7 kW.",
+      "when": "Inject S05-X02 and issue authorised limit power command.",
+      "then": "charging-power controller reports limited; charging power falls to 7 kW; SQL and browser show 8 kW with source event ID.",
+      "fixture_ids": [
+        "S05-X02"
+      ],
+      "check_ids": [
+        "F02",
+        "F17",
+        "F18"
+      ]
+    },
+    {
+      "id": "S05-C03",
+      "requirement_ids": [
+        "S05-R03"
+      ],
+      "given": "Synthetic CAR-01 charger_temperature is 45 deg C, satisfying temperature above 40 deg C.",
+      "when": "Inject S05-X03 and issue authorised start fan command.",
+      "then": "cooling fan reports on; charger temperature falls to 42 deg C; SQL and browser show 45 deg C with source event ID.",
+      "fixture_ids": [
+        "S05-X03"
+      ],
+      "check_ids": [
+        "F03",
+        "F17",
+        "F18"
+      ]
+    },
+    {
+      "id": "S05-C04",
+      "requirement_ids": [
+        "S05-R04"
+      ],
+      "given": "Synthetic CAR-01 connector_status is connected enum, satisfying active charging session.",
+      "when": "Inject S05-X04 and issue authorised lock connector command.",
+      "then": "connector lock reports locked; connector cannot be removed while charging; SQL and browser show connected enum with source event ID.",
+      "fixture_ids": [
+        "S05-X04"
+      ],
+      "check_ids": [
+        "F04",
+        "F17",
+        "F18"
+      ]
+    },
+    {
+      "id": "S05-C05",
+      "requirement_ids": [
+        "S05-R05"
+      ],
+      "given": "battery reaches 80%",
+      "when": "Process fixed synthetic input and inspect SQL, browser and reported state.",
+      "then": "charging switch off; SQL and browser show the same source event ID and status.",
+      "fixture_ids": [
+        "S05-X05"
+      ],
+      "check_ids": [
+        "F11",
+        "F12",
+        "F13"
+      ]
+    },
+    {
+      "id": "S05-C06",
+      "requirement_ids": [
+        "S05-R06"
+      ],
+      "given": "power exceeds 7 kW",
+      "when": "Process fixed synthetic input and inspect SQL, browser and reported state.",
+      "then": "controller limits to 7 kW; SQL and browser show the same source event ID and status.",
+      "fixture_ids": [
+        "S05-X06"
+      ],
+      "check_ids": [
+        "F11",
+        "F12",
+        "F13"
+      ]
+    },
+    {
+      "id": "S05-C07",
+      "requirement_ids": [
+        "S05-R07"
+      ],
+      "given": "temperature above 40 deg C",
+      "when": "Process fixed synthetic input and inspect SQL, browser and reported state.",
+      "then": "fan on; SQL and browser show the same source event ID and status.",
+      "fixture_ids": [
+        "S05-X07"
+      ],
+      "check_ids": [
+        "F11",
+        "F12",
+        "F13"
+      ]
+    },
+    {
+      "id": "S05-C08",
+      "requirement_ids": [
+        "S05-R08"
+      ],
+      "given": "CAR-01 and CAR-02 request CHARGER-01 at same slot",
+      "when": "Process fixed synthetic input and inspect SQL, browser and reported state.",
+      "then": "first confirmed reservation wins; second rejected; SQL and browser show the same source event ID and status.",
+      "fixture_ids": [
+        "S05-X08"
+      ],
+      "check_ids": [
+        "F11",
+        "F12",
+        "F13"
+      ]
+    },
+    {
+      "id": "S05-C09",
+      "requirement_ids": [
+        "S05-R09"
+      ],
+      "given": "session active then complete",
+      "when": "Process fixed synthetic input and inspect SQL, browser and reported state.",
+      "then": "connector locked when active and unlocked after completion; SQL and browser show the same source event ID and status.",
+      "fixture_ids": [
+        "S05-X09"
+      ],
+      "check_ids": [
+        "F11",
+        "F12",
+        "F13"
+      ]
+    },
+    {
+      "id": "S05-C20",
+      "requirement_ids": [
+        "S05-R20"
+      ],
+      "given": "Scoped external broker and clean local SQL.",
+      "when": "Publish fixed event; inspect independent MQTT observation, raw row, SQL row and phone view.",
+      "then": "One raw and one SQL row with source event ID s05-trace-01 and processed 80 %; phone browser shows the same ID, value and unit.",
+      "fixture_ids": [
+        "S05-X20"
+      ],
+      "check_ids": [
+        "E14",
+        "E15",
+        "E17",
+        "E18",
+        "E19",
+        "E20",
+        "E21",
+        "E22",
+        "E23",
+        "F14"
+      ]
+    },
+    {
+      "id": "S05-C21",
+      "requirement_ids": [
+        "S05-R21"
+      ],
+      "given": "Required numeric value is missing.",
+      "when": "Inject malformed JSON value through simulator.",
+      "then": "Rejected; no raw row and no SQL row for event ID.",
+      "fixture_ids": [
+        "S05-X21"
+      ],
+      "check_ids": [
+        "F07",
+        "F08",
+        "F09"
+      ]
+    },
+    {
+      "id": "S05-C22",
+      "requirement_ids": [
+        "S05-R22"
+      ],
+      "given": "Authorised operator and synthetic device.",
+      "when": "Send network command and observe state topic and updated process value.",
+      "then": "Command accepted; charging switch reports off and battery charge remains at 80%.",
+      "fixture_ids": [
+        "S05-X22"
+      ],
+      "check_ids": [
+        "E24",
+        "F15",
+        "F17",
+        "F18"
+      ]
+    },
+    {
+      "id": "S05-C23",
+      "requirement_ids": [
+        "S05-R23"
+      ],
+      "given": "Clean synthetic run with known event-ID lookup.",
+      "when": "Publish same event ID twice",
+      "then": "Exactly one raw and one SQL record; duplicate recorded without duplicate effect.",
+      "fixture_ids": [
+        "S05-X23"
+      ],
+      "check_ids": [
+        "F19",
+        "F23",
+        "F25"
+      ]
+    },
+    {
+      "id": "S05-C24",
+      "requirement_ids": [
+        "S05-R24"
+      ],
+      "given": "Clean run; failed and fresh event IDs absent from raw and SQL.",
+      "when": "Inject one SQL write failure for failed ID, restore writes, query failed ID, then publish fresh post-restore ID.",
+      "then": "Failed ID: raw present, SQL absent (missed unless explicit documented replay is run). Fresh ID: one raw and one SQL row. Evidence states whether failed ID was missed or recovered; no implicit retry claim.",
+      "fixture_ids": [
+        "S05-X24"
+      ],
+      "check_ids": [
+        "F20",
+        "F23",
+        "F25"
+      ]
+    },
+    {
+      "id": "S05-C25",
+      "requirement_ids": [
+        "S05-R25"
+      ],
+      "given": "Clean synthetic run with known event-ID lookup.",
+      "when": "Publish invalid numeric field",
+      "then": "Rejected with reason; neither raw nor SQL row created.",
+      "fixture_ids": [
+        "S05-X25"
+      ],
+      "check_ids": [
+        "F21",
+        "F23",
+        "F25"
+      ]
+    },
+    {
+      "id": "S05-C26",
+      "requirement_ids": [
+        "S05-R26"
+      ],
+      "given": "Clean synthetic run with known event-ID lookup.",
+      "when": "Stop SQL read or inject read failure",
+      "then": "API returns safe HTTP 503 without internal details; after restart, same event is readable.",
+      "fixture_ids": [
+        "S05-X26"
+      ],
+      "check_ids": [
+        "F22",
+        "F23",
+        "F25"
+      ]
+    },
+    {
+      "id": "S05-C30",
+      "requirement_ids": [
+        "S05-R30"
+      ],
+      "given": "Fixed synthetic task: CAR-01 and CAR-02 request CHARGER-01 at 10:00 UTC; CAR-01 confirmed first. Correct answer: CAR-01 wins; CAR-02 request is rejected.",
+      "when": "Present the identical task to the same role; time manual baseline and implemented prototype from task presentation to correct answer with the same stopwatch procedure.",
+      "then": "Record two observed elapsed times in s and their prototype-minus-baseline difference in s; answer is correct in both runs. Before execution, elapsed times and difference are null; annual net/payback remain null without sourced frequency/cost data.",
+      "fixture_ids": [
+        "S05-X30",
+        "S05-X31"
+      ],
+      "check_ids": [
+        "Q13",
+        "Q14",
+        "Q15",
+        "Q16",
+        "Q17",
+        "Q18",
+        "Q19",
+        "Q20"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "S05-X01",
+      "kind": "valid_telemetry",
+      "event_id": "s05-event-01",
+      "payload": {
+        "event_id": "s05-event-01",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:00:00Z",
+        "sensor_type": "battery_charge %",
+        "value": 80,
+        "unit": "%",
+        "command": "stop charging",
+        "sensor_field": "battery_charge"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 80,
+        "processed_unit": "%",
+        "reported_state": "off",
+        "simulated_effect": "battery charge remains at 80%",
+        "effect_value": 80,
+        "effect_unit": "%"
+      }
+    },
+    {
+      "id": "S05-X02",
+      "kind": "valid_telemetry",
+      "event_id": "s05-event-02",
+      "payload": {
+        "event_id": "s05-event-02",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:00:00Z",
+        "sensor_type": "charging_power kW",
+        "value": 8,
+        "unit": "kW",
+        "command": "limit power",
+        "sensor_field": "charging_power"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 8,
+        "processed_unit": "kW",
+        "reported_state": "limited",
+        "simulated_effect": "charging power falls to 7 kW",
+        "effect_value": 7,
+        "effect_unit": "kW"
+      }
+    },
+    {
+      "id": "S05-X03",
+      "kind": "valid_telemetry",
+      "event_id": "s05-event-03",
+      "payload": {
+        "event_id": "s05-event-03",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:00:00Z",
+        "sensor_type": "charger_temperature deg C",
+        "value": 45,
+        "unit": "deg C",
+        "command": "start fan",
+        "sensor_field": "charger_temperature"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 45,
+        "processed_unit": "deg C",
+        "reported_state": "on",
+        "simulated_effect": "charger temperature falls to 42 deg C",
+        "effect_value": 42,
+        "effect_unit": "deg C"
+      }
+    },
+    {
+      "id": "S05-X04",
+      "kind": "valid_telemetry",
+      "event_id": "s05-event-04",
+      "payload": {
+        "event_id": "s05-event-04",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:00:00Z",
+        "sensor_type": "connector_status enum",
+        "value": "connected",
+        "unit": "enum",
+        "command": "lock connector",
+        "sensor_field": "connector_status"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": "connected",
+        "processed_unit": "enum",
+        "reported_state": "locked",
+        "simulated_effect": "connector cannot be removed while charging",
+        "effect_value": "locked",
+        "effect_unit": "enum"
+      }
+    },
+    {
+      "id": "S05-X20",
+      "kind": "valid_telemetry",
+      "event_id": "s05-trace-01",
+      "payload": {
+        "event_id": "s05-trace-01",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:01:00Z",
+        "value": 80,
+        "unit": "%",
+        "sensor_field": "battery_charge"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 80,
+        "processed_unit": "%"
+      }
+    },
+    {
+      "id": "S05-X21",
+      "kind": "invalid_telemetry",
+      "event_id": "s05-bad-01",
+      "payload": {
+        "event_id": "s05-bad-01",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:02:00Z",
+        "value": "bad",
+        "unit": "scenario-unit"
+      },
+      "expected": {
+        "status": "rejected",
+        "raw_present": false,
+        "sql_present": false
+      }
+    },
+    {
+      "id": "S05-X22",
+      "kind": "command",
+      "event_id": "s05-command-01",
+      "payload": {
+        "event_id": "s05-command-01",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "command": "stop charging",
+        "role": "operator"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": false,
+        "sql_present": false,
+        "reported_state": "off",
+        "simulated_effect": "battery charge remains at 80%"
+      }
+    },
+    {
+      "id": "S05-X23",
+      "kind": "recovery",
+      "event_id": "s05-failure-01",
+      "payload": {
+        "event_id": "s05-failure-01",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:11:00Z",
+        "failure": "duplicate delivery",
+        "value": 80,
+        "unit": "%",
+        "sensor_field": "battery_charge"
+      },
+      "expected": {
+        "status": "recovered",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 80,
+        "processed_unit": "%",
+        "http_status_during_outage": null
+      }
+    },
+    {
+      "id": "S05-X24",
+      "kind": "recovery",
+      "event_id": "s05-failure-02",
+      "payload": {
+        "event_id": "s05-failure-02",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:12:00Z",
+        "failure": "failed database write",
+        "value": 80,
+        "unit": "%",
+        "write_fault": "single_injected_sql_write_error",
+        "fresh_event_id": "s05-failure-02-fresh",
+        "fresh_timestamp": "2026-11-25T12:24:01Z",
+        "sensor_field": "battery_charge",
+        "fresh_payload": {
+          "event_id": "s05-failure-02-fresh",
+          "run_id": "synthetic-run-01",
+          "device_id": "CAR-01",
+          "timestamp": "2026-11-25T12:24:01Z",
+          "sensor_field": "battery_charge",
+          "value": 80,
+          "unit": "%"
+        }
+      },
+      "expected": {
+        "status": "missed_then_fresh_recovered",
+        "raw_present": true,
+        "sql_present": false,
+        "processed_value": 80,
+        "processed_unit": "%",
+        "http_status_during_outage": null,
+        "fresh_raw_present": true,
+        "fresh_sql_present": true,
+        "failed_event_result": "missed unless explicit documented replay",
+        "fresh_processed_value": 80,
+        "fresh_processed_unit": "%"
+      }
+    },
+    {
+      "id": "S05-X25",
+      "kind": "invalid_telemetry",
+      "event_id": "s05-failure-03",
+      "payload": {
+        "event_id": "s05-failure-03",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:13:00Z",
+        "failure": "invalid telemetry",
+        "value": "invalid",
+        "unit": "%",
+        "sensor_field": "battery_charge"
+      },
+      "expected": {
+        "status": "rejected",
+        "raw_present": false,
+        "sql_present": false,
+        "processed_value": null,
+        "processed_unit": "%",
+        "http_status_during_outage": null,
+        "rejection_field": "battery_charge"
+      }
+    },
+    {
+      "id": "S05-X26",
+      "kind": "recovery",
+      "event_id": "s05-failure-04",
+      "payload": {
+        "event_id": "s05-failure-04",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:14:00Z",
+        "failure": "database read outage",
+        "value": 80,
+        "unit": "%",
+        "sensor_field": "battery_charge"
+      },
+      "expected": {
+        "status": "recovered",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 80,
+        "processed_unit": "%",
+        "http_status_during_outage": 503
+      }
+    },
+    {
+      "id": "S05-X30",
+      "kind": "baseline",
+      "event_id": "s05-cost-30",
+      "payload": {
+        "event_id": "s05-cost-30",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "task": "staff seconds to identify a charger reservation collision",
+        "elapsed_s": null,
+        "timestamp": "2026-11-25T12:30:00Z",
+        "task_fixture": "CAR-01 and CAR-02 request CHARGER-01 at 10:00 UTC; CAR-01 confirmed first.",
+        "timer_method": "same stopwatch from presentation to correct answer",
+        "correct_answer": "CAR-01 wins; CAR-02 request is rejected.",
+        "run_mode": "baseline"
+      },
+      "expected": {
+        "status": "awaiting_observed_run",
+        "raw_present": false,
+        "sql_present": false,
+        "processed_value": null,
+        "processed_unit": "s",
+        "correct_answer": "CAR-01 wins; CAR-02 request is rejected."
+      }
+    },
+    {
+      "id": "S05-X31",
+      "kind": "prototype",
+      "event_id": "s05-cost-31",
+      "payload": {
+        "event_id": "s05-cost-31",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "task": "staff seconds to identify a charger reservation collision",
+        "elapsed_s": null,
+        "timestamp": "2026-11-25T12:30:00Z",
+        "task_fixture": "CAR-01 and CAR-02 request CHARGER-01 at 10:00 UTC; CAR-01 confirmed first.",
+        "timer_method": "same stopwatch from presentation to correct answer",
+        "correct_answer": "CAR-01 wins; CAR-02 request is rejected.",
+        "run_mode": "prototype"
+      },
+      "expected": {
+        "status": "awaiting_observed_run",
+        "raw_present": false,
+        "sql_present": false,
+        "processed_value": null,
+        "processed_unit": "s",
+        "correct_answer": "CAR-01 wins; CAR-02 request is rejected."
+      }
+    },
+    {
+      "id": "S05-X05",
+      "kind": "valid_telemetry",
+      "event_id": "s05-rule-05",
+      "payload": {
+        "event_id": "s05-rule-05",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:05:00Z",
+        "battery_pct": 80,
+        "target_pct": 80
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": "charging switch off",
+        "processed_unit": "status",
+        "reported_state": "charging switch off"
+      }
+    },
+    {
+      "id": "S05-X06",
+      "kind": "valid_telemetry",
+      "event_id": "s05-rule-06",
+      "payload": {
+        "event_id": "s05-rule-06",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:06:00Z",
+        "power_kw": 8,
+        "limit_kw": 7
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": "controller limits to 7 kW",
+        "processed_unit": "status",
+        "reported_state": "controller limits to 7 kW"
+      }
+    },
+    {
+      "id": "S05-X07",
+      "kind": "valid_telemetry",
+      "event_id": "s05-rule-07",
+      "payload": {
+        "event_id": "s05-rule-07",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:07:00Z",
+        "temperature_deg_c": 45
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": "fan on",
+        "processed_unit": "status",
+        "reported_state": "fan on"
+      }
+    },
+    {
+      "id": "S05-X08",
+      "kind": "valid_telemetry",
+      "event_id": "s05-rule-08",
+      "payload": {
+        "event_id": "s05-rule-08",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:08:00Z",
+        "first_car": "CAR-01",
+        "second_car": "CAR-02",
+        "charger_id": "CHARGER-01",
+        "slot_utc": "2026-11-25T10:00:00Z"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": "first confirmed reservation wins; second rejected",
+        "processed_unit": "status",
+        "reported_state": "first confirmed reservation wins; second rejected"
+      }
+    },
+    {
+      "id": "S05-X09",
+      "kind": "valid_telemetry",
+      "event_id": "s05-rule-09",
+      "payload": {
+        "event_id": "s05-rule-09",
+        "run_id": "synthetic-run-01",
+        "device_id": "CAR-01",
+        "timestamp": "2026-11-25T12:09:00Z",
+        "session": "active_then_complete",
+        "connector_status": "connected"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": "connector locked when active and unlocked after completion",
+        "processed_unit": "status",
+        "reported_state": "connector locked when active and unlocked after completion"
+      }
+    }
+  ],
+  "failure_cases": [
+    {
+      "id": "F-01",
+      "requirement_ids": [
+        "S05-R23"
+      ],
+      "start_state": "Reset run and verify event ID absent from raw and SQL.",
+      "trigger": "Publish same event ID twice",
+      "expected": "Exactly one raw and one SQL record; duplicate recorded without duplicate effect.",
+      "evidence": "Capture independent MQTT observation, raw/SQL event-ID queries, service status, safe API response and post-recovery query.",
+      "reset": "Restore service/write path, clear only this synthetic run, restart from documented seed and rerun the same fixture.",
+      "fixture_ids": [
+        "S05-X23"
+      ]
+    },
+    {
+      "id": "F-02",
+      "requirement_ids": [
+        "S05-R24"
+      ],
+      "start_state": "Reset run and verify event ID absent from raw and SQL.",
+      "trigger": "Inject one documented SQL write failure for the fixed failed event ID; retain raw acceptance and record the write error.",
+      "expected": "Failed event remains in raw and has no SQL row immediately. Restore writes; inspect that same failed ID and classify it as missed unless the documented explicit retry/replay is invoked. Publish a fresh post-restore event ID; it has one raw row and one SQL row. No automatic replay is assumed.",
+      "evidence": "Record independent MQTT observation, raw and SQL queries for both failed and fresh IDs, injected write error, restore action and any explicit replay command.",
+      "reset": "Clear only the scoped synthetic run, restore database writes, verify both IDs absent, then run failed-write and fresh-event sequence again.",
+      "fixture_ids": [
+        "S05-X24"
+      ]
+    },
+    {
+      "id": "F-03",
+      "requirement_ids": [
+        "S05-R25"
+      ],
+      "start_state": "Reset run and verify event ID absent from raw and SQL.",
+      "trigger": "Publish invalid numeric field",
+      "expected": "Rejected with reason; neither raw nor SQL row created.",
+      "evidence": "Capture independent MQTT observation, raw/SQL event-ID queries, service status, safe API response and post-recovery query.",
+      "reset": "Restore service/write path, clear only this synthetic run, restart from documented seed and rerun the same fixture.",
+      "fixture_ids": [
+        "S05-X25"
+      ]
+    },
+    {
+      "id": "F-04",
+      "requirement_ids": [
+        "S05-R26"
+      ],
+      "start_state": "Reset run and verify event ID absent from raw and SQL.",
+      "trigger": "Stop SQL read or inject read failure",
+      "expected": "API returns safe HTTP 503 without internal details; after restart, same event is readable.",
+      "evidence": "Capture independent MQTT observation, raw/SQL event-ID queries, service status, safe API response and post-recovery query.",
+      "reset": "Restore service/write path, clear only this synthetic run, restart from documented seed and rerun the same fixture.",
+      "fixture_ids": [
+        "S05-X26"
+      ]
+    }
+  ],
+  "mqtt": {
+    "broker_host": "test.mosquitto.org",
+    "broker_port": 1883,
+    "namespace_pattern": "128-354/s05/{run_id}",
+    "telemetry_topic_pattern": "128-354/s05/{run_id}/telemetry/{device_id}",
+    "command_topic_pattern": "128-354/s05/{run_id}/command/{device_id}",
+    "state_topic_pattern": "128-354/s05/{run_id}/state/{device_id}",
+    "client_id_pattern": "s05-{run_id}-{role}",
+    "qos": 1,
+    "encoding": "JSON UTF-8",
+    "event_id_field": "event_id",
+    "observer_step": "Use a separate MQTT client subscribed to scoped telemetry, command and state topics; record event ID, topic, timestamp and payload."
+  },
+  "interfaces": {
+    "simulator_injection": "Document a CLI command or local HTTP POST accepting case ID plus JSON fixture; preserve event_id and device_id.",
+    "raw_inspection": "Document a read-only query by event_id returning accepted payload and timestamp or no row.",
+    "sql_inspection": "Document a read-only Docker SQL query by source event_id returning typed value, unit, status and timestamp.",
+    "dashboard_page": "Document browser page path and test a smartphone viewport at 390 px width.",
+    "dashboard_data": "Document JSON endpoint or browser data mapping by source event_id; compare with SQL.",
+    "command_transport": "Document authorised network MQTT command topic/payload with device_id, run_id and command.",
+    "state_transport": "Document MQTT reported state topic/payload with source command event_id and simulated effect.",
+    "reset": "Document CLI or local endpoint to reset only scoped synthetic run; restore services and seed."
+  },
+  "workstreams": [
+    {
+      "id": "W1",
+      "name": "Device and gateway",
+      "deliverable": "Reusable synthetic simulator and device/actuator feedback",
+      "integration_boundary": "Publish typed telemetry and accept scoped commands",
+      "verification_case_ids": [
+        "S05-C01",
+        "S05-C23"
+      ],
+      "primary_failure_id": "F-01",
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    },
+    {
+      "id": "W2",
+      "name": "Ingestion and raw storage",
+      "deliverable": "External MQTT subscriber, validation and raw event store",
+      "integration_boundary": "Broker event ID into accepted raw row",
+      "verification_case_ids": [
+        "S05-C02",
+        "S05-C24"
+      ],
+      "primary_failure_id": "F-02",
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    },
+    {
+      "id": "W3",
+      "name": "Processing and SQL",
+      "deliverable": "Deterministic rules and Docker-managed SQL result",
+      "integration_boundary": "Raw event ID into typed SQL row",
+      "verification_case_ids": [
+        "S05-C03",
+        "S05-C25"
+      ],
+      "primary_failure_id": "F-03",
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    },
+    {
+      "id": "W4",
+      "name": "Dashboard and control",
+      "deliverable": "Phone-responsive Python dashboard, permissions and command/status",
+      "integration_boundary": "SQL result to browser and network command to reported effect",
+      "verification_case_ids": [
+        "S05-C04",
+        "S05-C26"
+      ],
+      "primary_failure_id": "F-04",
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    },
+    {
+      "id": "W5",
+      "name": "Failure and recovery",
+      "deliverable": "Reproducible four-failure runbook and evidence",
+      "integration_boundary": "Orchestrate service boundaries and reset",
+      "verification_case_ids": [
+        "S05-C20",
+        "S05-C30"
+      ],
+      "primary_failure_id": null,
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    },
+    {
+      "id": "W6",
+      "name": "Reproducibility and cost",
+      "deliverable": "Clean-start docs, safe data and AI evidence, cost JSON",
+      "integration_boundary": "Two clean runs, comparison and ZIP",
+      "verification_case_ids": [
+        "S05-C20",
+        "S05-C30"
+      ],
+      "primary_failure_id": null,
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    }
+  ],
+  "cost_comparison": {
+    "requirement_id": "S05-R30",
+    "feature": "staff seconds to identify a charger reservation collision",
+    "user": "Authorised fleet and charging staff",
+    "baseline_condition": "Fixed task: CAR-01 and CAR-02 request CHARGER-01 at 10:00 UTC; CAR-01 confirmed first. Manual lookup with same presentation, operator and stopwatch method. Observe elapsed seconds in a student run.",
+    "prototype_condition": "Same fixed task: CAR-01 and CAR-02 request CHARGER-01 at 10:00 UTC; CAR-01 confirmed first. Implemented prototype lookup with same presentation, operator and stopwatch method. Observe elapsed seconds in a student run.",
+    "metric": "staff seconds to identify a charger reservation collision",
+    "unit": "s",
+    "expected_direction": "lower if demonstrated; report measured direction even if not lower",
+    "evidence_case_id": "S05-C30",
+    "candidate_costs": [
+      {
+        "name": "Local development effort",
+        "amount": null,
+        "unit": "hours",
+        "basis": "Record actual group time before costing; no value supplied in source.",
+        "input_type": "measured"
+      },
+      {
+        "name": "Optional hosting or hardware",
+        "amount": null,
+        "unit": "currency/year",
+        "basis": "Use a cited supplier quote only if deployed; free local prototype needs no paid account.",
+        "input_type": "estimated"
+      }
+    ],
+    "missing_input_rule": "Record observed baseline and prototype seconds only after both runs; until then keep elapsed, difference, annual net and payback null. Never infer annual savings from one task."
+  }
+}

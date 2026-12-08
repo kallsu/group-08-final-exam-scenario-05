@@ -1,0 +1,41 @@
+{
+  "requirement_id": "S05-R30",
+  "intended_user": "Authorised operator",
+  "activity": "Identify a charger reservation collision",
+  "procedure": "Present CAR-01 and CAR-02 requesting CHARGER-01 at 10:00 UTC; CAR-01 confirms first. Time both lookups under identical conditions.",
+  "evidence_refs": [
+    "fixtures/scenario-cases.yml"
+  ],
+  "baseline": {
+    "value": 60,
+    "unit": "s",
+    "source": "Synthetic illustration, replace with an observed result",
+    "kind": "simulated"
+  },
+  "prototype": {
+    "value": 40,
+    "unit": "s",
+    "source": "Synthetic illustration, replace with an observed result",
+    "kind": "simulated"
+  },
+  "one_time_cost": {
+    "value": null,
+    "currency": "THB",
+    "source": "Record actual development hours and cite any valued labour, hardware or setup costs."
+  },
+  "annual_operating_cost": {
+    "value": null,
+    "currency": "THB",
+    "source": "Cite operating costs for the chosen deployment."
+  },
+  "assumptions": [
+    "CAR-01 confirmed; CAR-02 rejected. Use identical start and stop rules."
+  ],
+  "difference": -20,
+  "annual_benefit": null,
+  "annual_net_benefit": null,
+  "simple_payback_years": null,
+  "missing_inputs": [
+    "Observed timings, actual development hours, task frequency, labour cost basis and deployment costs"
+  ]
+}
