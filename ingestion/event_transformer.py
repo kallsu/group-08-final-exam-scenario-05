@@ -5,6 +5,10 @@ from uuid import UUID
 
 from telemetry_event import TelemetryEvent
 
+NUMERIC_METRICS = ("temperature", "pm25", "battery_charge", "charging_power", "charger_temperature")
+BOOLEAN_METRICS = ("smoke", "leak")
+ENUM_METRICS = ("connector_status",)
+
 
 class EventTransformer:
     """Validate Gateway envelopes and convert them into telemetry entities."""
@@ -25,12 +29,15 @@ class EventTransformer:
             if type(timestamp) is not int or timestamp < 0:
                 raise ValueError("timestamp must be a non-negative Unix timestamp")
             datetime.fromtimestamp(timestamp, timezone.utc)
-            if metric in ("temperature", "pm25"):
+            if metric in NUMERIC_METRICS:
                 if type(value) not in (int, float) or not math.isfinite(value):
                     raise ValueError("numeric metric requires a finite number")
-            elif metric in ("smoke", "leak"):
+            elif metric in BOOLEAN_METRICS:
                 if type(value) is not bool:
                     raise ValueError("Boolean metric requires a Boolean value")
+            elif metric in ENUM_METRICS:
+                if value not in ("locked", "unlocked"):
+                    raise ValueError("connector_status must be 'locked' or 'unlocked'")
             else:
                 raise ValueError("Unknown metric")
             if raw.get("unit") is not None and not isinstance(raw["unit"], str):
@@ -41,8 +48,14 @@ class EventTransformer:
     def transform(self, raw):
         """Convert a validated envelope without changing its original data."""
         metric, value = raw["metric"], raw["value"]
-        return TelemetryEvent(event_id=UUID(raw["event_id"]), device_id=raw["device_id"],
-                              metric=metric, observed_at=datetime.fromtimestamp(raw["timestamp"], timezone.utc),
-                              numeric_value=Decimal(str(value)) if metric in ("temperature", "pm25") else None,
-                              boolean_value=value if metric in ("smoke", "leak") else None,
-                              unit=raw.get("unit"), raw_event=raw)
+        return TelemetryEvent(
+            event_id=UUID(raw["event_id"]),
+            device_id=raw["device_id"],
+            metric=metric,
+            observed_at=datetime.fromtimestamp(raw["timestamp"], timezone.utc),
+            numeric_value=Decimal(str(value)) if metric in NUMERIC_METRICS else None,
+            boolean_value=value if metric in BOOLEAN_METRICS else None,
+            text_value=value if metric in ENUM_METRICS else None,
+            unit=raw.get("unit"),
+            raw_event=raw,
+        )

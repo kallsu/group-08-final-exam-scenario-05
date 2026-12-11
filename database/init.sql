@@ -45,25 +45,39 @@ CREATE TABLE telemetry_events (
     event_id      UUID PRIMARY KEY,
     device_id     TEXT NOT NULL,
     metric        TEXT NOT NULL
-                  CHECK (metric IN ('temperature', 'pm25', 'smoke', 'leak')),
+                  CHECK (metric IN (
+                      'temperature', 'pm25', 'smoke', 'leak',
+                      'battery_charge', 'charging_power',
+                      'charger_temperature', 'connector_status'
+                  )),
     observed_at   TIMESTAMPTZ NOT NULL,
     received_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     numeric_value NUMERIC,
     boolean_value BOOLEAN,
+    text_value    TEXT,
     unit          TEXT,
     raw_event     JSONB NOT NULL,
 
     CHECK (
         (
-            metric IN ('temperature', 'pm25')
+            metric IN ('temperature', 'pm25', 'battery_charge', 'charging_power', 'charger_temperature')
             AND numeric_value IS NOT NULL
             AND boolean_value IS NULL
+            AND text_value IS NULL
         )
         OR
         (
             metric IN ('smoke', 'leak')
             AND numeric_value IS NULL
             AND boolean_value IS NOT NULL
+            AND text_value IS NULL
+        )
+        OR
+        (
+            metric = 'connector_status'
+            AND numeric_value IS NULL
+            AND boolean_value IS NULL
+            AND text_value IN ('locked', 'unlocked')
         )
     )
 );
@@ -76,3 +90,19 @@ CREATE TABLE IF NOT EXISTS device_registrations (
     registered_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS raw_events (
+    event_id    UUID PRIMARY KEY,
+    device_id   TEXT NOT NULL,
+    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    raw_payload JSONB NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reservations (
+    reservation_id SERIAL PRIMARY KEY,
+    charger_id     TEXT NOT NULL,
+    car_id         TEXT NOT NULL,
+    slot_time      TIMESTAMPTZ NOT NULL,
+    status         TEXT NOT NULL CHECK (status IN ('confirmed', 'rejected')),
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (charger_id, slot_time)
+);

@@ -18,3 +18,4 @@ class TelemetryEvent:
     unit: str | None
     raw_event: dict[str, Any]
     received_at: datetime | None = None
+    text_value: str | None = None
