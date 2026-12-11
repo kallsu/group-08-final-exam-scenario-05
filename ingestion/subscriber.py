@@ -7,12 +7,18 @@ from uuid import UUID
 import paho.mqtt.client as mqtt
 
 from message_trace import MessageTrace
+import os
+
+RUN_ID = os.getenv("PUBLIC_MQTT_RUN_ID", "group08-run1")
+EXTERNAL_CLIENT_ID = f"s05-{RUN_ID}-ingestion"
+S05_TELEMETRY_FILTER = f"128-354/s05/{RUN_ID}/telemetry/+"
 
 
 class Subscriber:
     """Receive Gateway messages and enqueue valid telemetry with its trace."""
 
     def __init__(self, host, port, queue, store, transformer, index, subscribers):
+        self.s05_topic = S05_TELEMETRY_FILTER
         self.host, self.port, self.queue = host, port, queue
         self.store, self.transformer = store, transformer
         run_id = os.getenv("PUBLIC_MQTT_RUN_ID")
@@ -29,6 +35,8 @@ class Subscriber:
             return
         client.subscribe(self.topic, qos=1)
         logging.info("Subscribed to %s", self.topic)
+        client.subscribe(self.s05_topic, qos=1)
+        logging.info("Subscribed to %s", self.s05_topic)
 
     def on_message(self, client, userdata, message):
         # Recognised Gateway control events are deliberately outside telemetry.

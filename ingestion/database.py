@@ -37,3 +37,15 @@ class Database:
             result = conn.execute(f"INSERT INTO telemetry_events ({columns}) VALUES ({placeholders}) ON CONFLICT (event_id) DO NOTHING", values)
             inserted = result.rowcount == 1
         return inserted
+
+    def save_raw_event(self, raw: dict) -> None:
+        """Persist accepted raw JSON before processed SQL transformation."""
+        with self.pool.connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO raw_events (event_id, device_id, raw_payload)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (event_id) DO NOTHING
+                """,
+                (raw["event_id"], raw["device_id"], Jsonb(raw)),
+            )
