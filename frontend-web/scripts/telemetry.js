@@ -1,6 +1,12 @@
 ﻿import {get, history} from './http.js';
 import {escapeHtml as esc, timeMarkup} from './common.js';
 const sensors = [['sm1','smoke'], ['sm2','smoke'], ['gl1','leak'], ['gl2','leak']];
+const evSensors = [
+  ['CAR-01', 'battery_charge'],
+  ['CAR-01-PWR', 'charging_power'],
+  ['CAR-01-TEMP', 'charger_temperature'],
+  ['CAR-01-CONN', 'connector_status'],
+];
 const state = document.querySelector('#state');
 /** Draw independent, labelled numeric series using SVG. */
 function chart(rows, metric, start, end) {
@@ -18,9 +24,11 @@ function chart(rows, metric, start, end) {
   const unit = metric === 'pm25' ? 'Simulator scale (0 to 100)' : [...new Set(data.map(r => r.unit).filter(Boolean))].join(', ') || 'Temperature';
   return `<p>${esc(unit)}</p><svg viewBox="0 0 580 210" role="img" aria-label="${esc(metric)} readings over time"><path d="M45 25 V180 H560" fill="none" stroke="#777"/><text x="2" y="30">${max.toFixed(1)}</text><text x="2" y="180">${min.toFixed(1)}</text>${series}<text x="45" y="202">${esc(start.toLocaleTimeString())}</text><text x="490" y="202">${esc(end.toLocaleTimeString())}</text></svg><p class="legend">${ids.map((id,i) => `<span><b style="color:${colours[i % colours.length]}">&#9679;</b> ${esc(id)}</span>`).join(' ')}</p>`;
 }
-/** Show false as data and mark absent or old readings unknown. */
+/** Show false as data and mark absent or old readings unknown, plus S05 EV readings. */
 function cards(latest, now) {
-  return sensors.map(([id, metric]) => { const r = latest.find(v => v.device_id === id && v.metric === metric); const fresh = r && typeof r.boolean_value === 'boolean' && now - new Date(r.observed_at) <= 90000; const value = fresh ? String(r.boolean_value) : 'unknown'; return `<article><p class="eyebrow">${esc(metric)} / ${esc(id)}</p><strong class="status ${value}">${value}</strong><p>${r ? `Observed ${timeMarkup(r.observed_at)}` : 'No observation yet'}</p></article>`; }).join('');
+  const baseCards = sensors.map(([id, metric]) => { const r = latest.find(v => v.device_id === id && v.metric === metric); const fresh = r && typeof r.boolean_value === 'boolean' && now - new Date(r.observed_at) <= 90000; const value = fresh ? String(r.boolean_value) : 'unknown'; return `<article><p class="eyebrow">${esc(metric)} / ${esc(id)}</p><strong class="status ${value}">${value}</strong><p>${r ? `Observed ${timeMarkup(r.observed_at)}` : 'No observation yet'}</p></article>`; });
+  const evCards = evSensors.map(([id, metric]) => { const r = latest.find(v => v.device_id === id && v.metric === metric); const val = r ? (r.numeric_value ?? r.text_value ?? 'unknown') : 'unknown'; const unit = r?.unit ? ` ${esc(r.unit)}` : ''; const evId = r?.event_id ? `<p class="eyebrow">Event: ${esc(r.event_id)}</p>` : ''; return `<article><p class="eyebrow">${esc(metric)} / ${esc(id)}</p><strong class="status">${esc(String(val))}${unit}</strong>${evId}<p>${r ? `Observed ${timeMarkup(r.observed_at)}` : 'No observation yet'}</p></article>`; });
+  return [...evCards, ...baseCards].join('');
 }
 /** Draw a separate step path for each Boolean sensor. */
 function timelines(rows, start, end) {
@@ -30,9 +38,8 @@ async function refresh() {
   state.textContent = 'Loading telemetry...';
   const end = new Date(), start = new Date(end - Number(document.querySelector('#window').value)*60000);
   try { const [rows, latest] = await Promise.all([history(start.toISOString(),end.toISOString()),get('/telemetry/latest')]); document.querySelector('#temperature').innerHTML = chart(rows,'temperature',start,end); document.querySelector('#pm25').innerHTML = chart(rows,'pm25',start,end); document.querySelector('#cards').innerHTML = cards(latest.items,end); document.querySelector('#timelines').innerHTML = timelines(rows,start,end); state.textContent = rows.length ? `Showing ${rows.length} readings.` : 'No history in this window.'; }
-  catch (error) { state.textContent = `Unable to load telemetry: ${error.message}`; }
+  catch (error) { state.textContent = `Retrieval error: unable to load telemetry (${error.message}). Please retry when storage recovers.`; }
 }
 document.querySelector('#controls').addEventListener('submit', event => { event.preventDefault(); refresh(); });
 document.querySelector('#window').addEventListener('change', refresh);
 refresh();
-
