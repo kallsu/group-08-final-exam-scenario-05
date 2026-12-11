@@ -60,3 +60,7 @@ runtime:
     - "ingestion"
     - "backend"
     - "frontend"
+  broker_service: "public-broker"
+  database_service: "postgres"
+  gateway_service: "gateway"
+  probe_fixture: "fixtures/baseline-temperature.json"
