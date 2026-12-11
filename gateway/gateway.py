@@ -149,8 +149,21 @@ class Gateway:
         # integer timestamp or PM2.5 reading is expected.
         if set(payload) != expected_keys or type(payload["timestamp"]) is not int or payload["timestamp"] < 0:
             return False
+        if metric == "battery_charge":
+            return type(value) in (int, float) and 0 <= value <= 100
+
+        if metric == "charging_power":
+            return type(value) in (int, float) and 0 <= value <= 50
+
+        if metric == "charger_temperature":
+            return type(value) in (int, float) and -10 <= value <= 100
+
+        if metric == "connector_status":
+            return value in ("locked", "unlocked")
+        
 
         value = payload["value"]
+        
 
         if metric in ("smoke", "leak"):
             return type(value) is bool
