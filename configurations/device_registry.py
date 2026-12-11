@@ -24,10 +24,19 @@ from configurations.device_spec import DeviceSpec
 
 # MappingProxyType makes a dictionary read-only, so a running service cannot
 # accidentally change the operator's command rules or device list.
-_POWER_COMMANDS = MappingProxyType({"set_power": CommandSpec(bool, (False, True))})
+_POWER_COMMANDS = MappingProxyType({
+    "set_power": CommandSpec(bool, (False, True)),
+    "stop_charging": CommandSpec(bool, (False, True)),
+    "limit_power": CommandSpec(int, (7,)),
+    "start_fan": CommandSpec(bool, (False, True)),
+    "lock_connector": CommandSpec(bool, (False, True)),
+})
 
 # A frozenset is a set whose members cannot be added or removed.
-_SUPPORTED_SENSOR_METRICS = frozenset(("temperature", "pm25", "smoke", "leak"))
+_SUPPORTED_SENSOR_METRICS = frozenset((
+    "temperature", "pm25", "smoke", "leak",
+    "battery_charge", "charging_power", "charger_temperature", "connector_status",
+))
 
 
 def _sensor(metric: str) -> DeviceSpec:
@@ -69,7 +78,14 @@ DEVICE_REGISTRY: Mapping[str, DeviceSpec] = MappingProxyType({
     "ac4": _actuator(),
     "f1": _actuator(),
     "f2": _actuator(),
+    "CAR-01": _sensor("battery_charge"),
+    "CAR-01-PWR": _sensor("charging_power"),
+    "CAR-01-TEMP": _sensor("charger_temperature"),
+    "CAR-01-CONN": _sensor("connector_status"),
+    "CAR-02": _sensor("battery_charge"),
+    "CHARGER-01": _actuator(),
 })
+
 
 # Collect each sensor metric once. dict.fromkeys preserves first-seen order;
 # the Gateway uses these names to build its MQTT subscription filters.
@@ -182,7 +198,7 @@ def _check_registry() -> None:
            for spec in DEVICE_REGISTRY.values() if spec.kind == "sensor"):
         raise RuntimeError("Sensor registry entries need a supported metric and no commands")
 
-    if any(spec.metric is not None or set(spec.commands) != {"set_power"}
+    if any(spec.metric is not None or "set_power" not in spec.commands
            or spec.commands["set_power"].value_type is not bool
            or spec.commands["set_power"].allowed_values != (False, True)
            or any(type(value) is not bool for value in spec.commands["set_power"].allowed_values)
@@ -199,8 +215,12 @@ def catalogue_entry(device_id: str) -> dict:
     """Serialise capabilities from trusted provisioning, never browser input."""
     from configurations.room_layout import DEVICE_ROOMS
     spec = DEVICE_REGISTRY[device_id]
-    sensor_types = {"temperature": "temperature_sensor", "pm25": "pm25_sensor",
-                    "smoke": "smoke_sensor", "leak": "gas_leak_sensor"}
+    sensor_types = {
+        "temperature": "temperature_sensor", "pm25": "pm25_sensor",
+        "smoke": "smoke_sensor", "leak": "gas_leak_sensor",
+        "battery_charge": "battery_sensor", "charging_power": "power_sensor",
+        "charger_temperature": "charger_temp_sensor", "connector_status": "connector_sensor",
+    }
     device_type = (sensor_types[spec.metric] if spec.kind == "sensor" else
                    "air_conditioner" if device_id.startswith("ac") else "fan")
     entry = dict(device_id=device_id, kind=spec.kind, device_type=device_type,
@@ -208,7 +228,11 @@ def catalogue_entry(device_id: str) -> dict:
                                              for name, command in spec.commands.items()},
                  room=DEVICE_ROOMS[device_id])
     if spec.kind == "sensor":
-        entry["interval_seconds"] = {"temperature": 10, "pm25": 20, "smoke": 30, "leak": 30}[spec.metric]
+        entry["interval_seconds"] = {
+            "temperature": 10, "pm25": 20, "smoke": 30, "leak": 30,
+            "battery_charge": 10, "charging_power": 10,
+            "charger_temperature": 10, "connector_status": 10,
+        }[spec.metric]
         if spec.metric == "temperature":
             entry.update(min=18.0, max=50.0, unit="C")
         elif spec.metric == "pm25":
