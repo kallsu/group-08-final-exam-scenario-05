@@ -23,6 +23,12 @@ class Worker:
         trace.record(self.store, "transform_succeeded", "succeeded", worker_name=name)
         trace.record(self.store, "database_write_started", "started", worker_name=name)
         started = monotonic()
+
+        try:
+            self.store.save_raw_event(raw)
+        except Exception as exc:
+            logging.error("Raw event save failed (%s)", type(exc).__name__)
+            
         try:
             inserted = self.store.insert(event)
         except Exception as exc:
