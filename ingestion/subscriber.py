@@ -7,11 +7,10 @@ from uuid import UUID
 import paho.mqtt.client as mqtt
 
 from message_trace import MessageTrace
-import os
 
-RUN_ID = os.getenv("PUBLIC_MQTT_RUN_ID", "group08-run1")
-EXTERNAL_CLIENT_ID = f"s05-{RUN_ID}-ingestion"
-S05_TELEMETRY_FILTER = f"128-354/s05/{RUN_ID}/telemetry/+"
+S05_RUN_ID = os.getenv("S05_RUN_ID", os.getenv("PUBLIC_MQTT_RUN_ID", "group08-run1"))
+S05_TELEMETRY_PREFIX = f"128-354/s05/{S05_RUN_ID}/telemetry/"
+S05_TELEMETRY_FILTER = f"{S05_TELEMETRY_PREFIX}+"
 
 
 class Subscriber:
@@ -19,11 +18,13 @@ class Subscriber:
 
     def __init__(self, host, port, queue, store, transformer, index, subscribers):
         self.s05_topic = S05_TELEMETRY_FILTER
+        self.s05_prefix = S05_TELEMETRY_PREFIX
         self.host, self.port, self.queue = host, port, queue
         self.store, self.transformer = store, transformer
         run_id = os.getenv("PUBLIC_MQTT_RUN_ID")
         namespace = f"iot-class/{run_id}/gw" if run_id else "my-house/gw"
-        client_id = f"{run_id}-ingestion-{index}" if run_id else f"ingestion-{index}"
+        # Every participant/process has a distinct, run-scoped external client ID.
+        client_id = f"s05-{S05_RUN_ID}-ingestion-{index}"
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id)
         self.client.on_connect = self.on_connect
         self.client.on_message = self.on_message
@@ -39,19 +40,36 @@ class Subscriber:
         logging.info("Subscribed to %s", self.s05_topic)
 
     def on_message(self, client, userdata, message):
-        # Recognised Gateway control events are deliberately outside telemetry.
+        # S05 fixtures use the published scenario shape (sensor_field and an
+        # ISO-8601 timestamp). Adapt that input to the typed ingestion envelope
+        # while retaining its original event ID, device ID, timestamp and fields.
+        is_s05_message = message.topic.startswith(self.s05_prefix)
         try:
             raw = json.loads(message.payload)
         except (UnicodeDecodeError, json.JSONDecodeError):
             raw = None
+
+        if isinstance(raw, dict) and is_s05_message:
+            topic_device = message.topic[len(self.s05_prefix):]
+            if not topic_device or "/" in topic_device:
+                raw = None
+            elif raw.get("device_id") not in (None, topic_device):
+                raw = None
+            else:
+                raw = dict(raw)
+                raw.setdefault("device_id", topic_device)
+                raw.setdefault("type", "telemetry")
+                raw.setdefault("metric", raw.get("sensor_field"))
         if isinstance(raw, dict) and raw.get("type") in ("status", "status_snapshot", "command_sent", "error"):
             return
         event_id, trace_id = None, None
         if isinstance(raw, dict):
-            try:
-                event_id = UUID(str(raw.get("event_id")))
-            except (ValueError, TypeError):
-                pass
+            candidate_id = raw.get("event_id")
+            if isinstance(candidate_id, str) and candidate_id.strip():
+                try:
+                    event_id = UUID(candidate_id)
+                except ValueError:
+                    event_id = candidate_id
             try:
                 trace_id = UUID(str(raw.get("trace_id")))
             except (ValueError, TypeError):
@@ -60,7 +78,10 @@ class Subscriber:
         trace = MessageTrace(event_id, trace_id, device_id, raw)
         trace.record(self.store, "mqtt_received", "succeeded")
         try:
-            self.transformer.validate(raw)
+            if is_s05_message:
+                self.transformer.validate(raw, allow_text_event_id=True)
+            else:
+                self.transformer.validate(raw)
         except (ValueError, TypeError) as exc:
             trace.record(self.store, "message_rejected", "rejected", error=exc)
             return

@@ -77,7 +77,7 @@ class TelemetryRoutes:
         page: int = Query(1, ge=1),
         page_size: int = Query(50, ge=1, le=100),
         trace_id: UUID | None = None,
-        event_id: UUID | None = None,
+        event_id: str | None = None,
         device_id: str | None = None,
         stage: (
             Literal[

@@ -1,0 +1,41 @@
+student_id: "6804860019"
+entries:
+  - id: AI-W5-01
+    date_utc: "2026-12-12T22:21:00Z"
+    task_ref: "W5/W6; S05-R20; S05-R30"
+    tool: ChatGPT WebChat
+    model: GPT-6
+    purpose: >-
+      Review the uploaded S05 repository and assessment playbook, identify W5/W6 blockers, and prepare
+      assessment-aligned code, validation and runbook updates.
+    prompt_excerpt: >-
+      Help me finish my assigned Testing, Recovery Runbook, Cost and Submission workstream for Scenario S05.
+      Use only synthetic inputs and the supplied assessment instructions.
+    response_excerpt: >-
+      The supplied cost schema rejected the required null stopwatch values. The S05 ingestion and
+      dashboard path also needed to preserve the published text event ID and expose it in the EV card.
+    decision: adapted
+    reason: >-
+      Used the review to prepare a limited patch and explicit runbook. Kept all live test outcomes pending
+      where no actual broker capture, failure injection or stopwatch result was available.
+    output_used: >-
+      Prepared changes to S05 fixture normalisation, text event ID storage, connector state persistence,
+      dashboard latest fields, cost schema/validator, W5/W6 README runbook and evidence drafts.
+    verification_method: >-
+      Inspected the source and assessment fixtures; ran python3 tools/validate.py --examples, Python
+      compileall and the frontend Node test file. Compared live stack checks supplied by the student.
+    verification_result: >-
+      Example YAML/reference validation passed; Python compilation passed; frontend tests passed 10/10.
+      Student-reported Docker startup showed all nine services running and GET /api/v1/health returned
+      status ok with database ok. External S05 MQTT, Python unit tests, F-01 through F-04 and S05-C30
+      have not yet been verified. Patch remains in a working copy and has not been pushed to GitHub.
+    evidence_refs:
+      - README.md
+      - tools/validate.py
+      - template/cost-benefit.schema.yml
+      - tests/test_submission_contract.py
+      - tests/test_broker_pipeline.py
+      - compose.external.yaml
+    limitations: >-
+      AI-generated changes require student review and execution in the actual Git checkout. No live test
+      result or individual teammate contribution has been invented.

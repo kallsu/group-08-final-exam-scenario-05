@@ -1,0 +1,115 @@
+architecture: >-
+  The Lesson 11 baseline has simulated devices publish to a private MQTT broker. The Gateway validates
+  device messages and relays application events. Ingestion validates telemetry, records trace stages,
+  queues accepted readings, stores raw JSON and writes typed telemetry to PostgreSQL. FastAPI reads
+  telemetry and traces, and the browser dashboard displays the latest readings. The S05 update aligns
+  the run-scoped 128-354/s05/{run_id}/telemetry/{device_id} subscriber with the published case shape,
+  preserves the source event ID, accepts ISO-8601 timestamps, stores connector enum values, and returns
+  event IDs and text values for the EV dashboard cards. The external broker run is still required to
+  demonstrate the assessed end-to-end path.
+requirements:
+  - id: US-01
+    implementation: >-
+      Partially implemented. The repository already has ingestion, raw/typed PostgreSQL storage, API
+      history/latest routes and EV dashboard cards. The S05 telemetry subscriber now normalises
+      sensor_field and ISO timestamps from the published fixture while preserving event_id. Complete
+      S05-C20 only after an independent external MQTT observation, raw query, typed SQL query and
+      390 px dashboard check all show s05-trace-01 / CAR-01 / 80 / %.
+    evidence_refs:
+      - ingestion/subscriber.py
+      - ingestion/event_transformer.py
+      - ingestion/database.py
+      - backend-api/app/data/telemetry_repository.py
+      - frontend-web/scripts/telemetry.js
+      - fixtures/scenario-cases.yml
+  - id: US-02
+    implementation: >-
+      Partially implemented. backend-api/app/services/rules_service.py defines threshold decisions for
+      battery charge, charging power and charger temperature. The supplied snapshot does not wire these
+      decisions through a live EV command, device-reported state and simulated effect. Do not claim the
+      four actuator behaviours have passed until the command and state path is integrated and observed.
+    evidence_refs:
+      - backend-api/app/services/rules_service.py
+      - configurations/device_registry.py
+      - SCENARIO.md
+  - id: US-03
+    implementation: >-
+      Partially implemented. reserve_charger() inserts a confirmed reservation and uses the unique
+      charger/slot constraint so the first successful insert wins. The snapshot does not expose this
+      helper through a reservation API or dashboard lookup flow; the acceptance behaviour is not yet
+      demonstrated from the prototype UI.
+    evidence_refs:
+      - backend-api/app/services/rules_service.py
+      - database/init.sql
+      - fixtures/scenario-cases.yml
+  - id: US-04
+    implementation: >-
+      Partially implemented. The telemetry model now accepts connected, locked, unlocked and disconnected
+      connector states, and the database can store those enum values. The supplied actuator simulator is
+      still the Lesson 11 boolean actuator model and does not yet demonstrate the EV connector lock,
+      session transition or physical-removal prevention behaviour.
+    evidence_refs:
+      - ingestion/event_transformer.py
+      - database/init.sql
+      - configurations/device_registry.py
+      - fixtures/scenario-cases.yml
+  - id: US-05
+    implementation: >-
+      Partially implemented. The baseline API/Gateway path correlates accepted commands with a
+      command_id and separately observed actuator status. The S05-specific command and state topic
+      transport and EV charger actuator are not fully integrated in this snapshot. Do not treat a
+      Gateway publication as proof that the device applied a command.
+    evidence_refs:
+      - backend-api/app/data/actuator_mqtt.py
+      - backend-api/app/services/actuator_service.py
+      - gateway/gateway.py
+      - devices/actuator.py
+  - id: US-06
+    implementation: >-
+      Partially implemented. Ingestion has validation, event-ID deduplication, raw-before-processed
+      storage and trace stages. Telemetry API reads return a safe HTTP 503 on database exceptions.
+      F-01 through F-04 still require the runbook's live failure injection, exact-ID queries, logs and
+      clean reruns before recovery outcomes can be claimed.
+    evidence_refs:
+      - ingestion/subscriber.py
+      - ingestion/worker.py
+      - ingestion/database.py
+      - backend-api/app/routes/telemetry_routes.py
+      - README.md
+  - id: US-07
+    implementation: >-
+      Not yet demonstrated. The fixed manual/prototype task and calculation procedure are documented,
+      but the supplied snapshot has no reservation lookup interface to use as the prototype run. Keep
+      both stopwatch values and their difference null until the feature is available and both runs are
+      measured. Keep annual savings and payback null without sourced frequency and cost inputs.
+    evidence_refs:
+      - backend-api/app/services/rules_service.py
+      - fixtures/scenario-cases.yml
+      - evidence/cost-benefit.yml
+baseline_differences: >-
+  Lesson 11 supplies generic smart-home sensors, generic boolean actuators, MQTT routing, telemetry
+  ingestion, PostgreSQL, API access and a browser dashboard. S05 adds EV metric identifiers, typed
+  battery/power/temperature/connector readings, run-scoped external MQTT telemetry, text event IDs,
+  reservation storage/rule helper code and EV dashboard cards. The supplied snapshot still has
+  incomplete EV actuator command/state integration and no exposed reservation lookup route.
+startup_refs:
+  - README.md
+  - compose.yaml
+  - compose.external.yaml
+responsible_data_handling: >-
+  This assessment run uses only synthetic vehicle, charger and reservation identifiers; no real driver
+  identities, registration details, trip history, credentials or personal data are sent to the anonymous
+  public MQTT broker. If adapted to a real fleet, data that can be linked to a driver or operator must be
+  treated as personal data. Define the processing purpose and lawful basis, give an appropriate notice,
+  restrict access by role, minimise fields and log content, set a retention period and securely delete
+  data when no longer needed. Route applicable PDPA requests through the responsible data controller:
+  access/copy, rectification, erasure or anonymisation, restriction, data portability, objection and
+  withdrawal of consent, subject to statutory conditions and exceptions; provide the documented complaint
+  route as well. Reference: Thai Department of Science Service privacy policy rights summary
+  (https://www.dss.go.th/images/contentweb/dss_privacy_policy.html) and the Ministry of Digital Economy
+  and Society translation of the PDPA (https://mdes.go.th/law/detail/3577-Personal-Data-Protection-Act-B-E--2562--2019).
+limitations: >-
+  This is a simulated teaching prototype, not a production charger controller. The public broker is
+  an anonymous test transport. No physical vehicle, charger or safety interlock is controlled. S05
+  command/state transport, a usable reservation lookup UI/API and the live failure/cost evidence remain
+  incomplete or pending in the supplied snapshot. Do not represent pending tests as passed.

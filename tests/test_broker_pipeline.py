@@ -27,10 +27,14 @@ class MemoryStore:
 
     def __init__(self):
         self.events = {}
+        self.raw_events = {}
         self.stages = []
 
     def record_stage(self, row):
         self.stages.append(row)
+
+    def save_raw_event(self, raw):
+        self.raw_events.setdefault(raw["event_id"], raw)
 
     def insert(self, event):
         if event.event_id in self.events:
@@ -54,7 +58,7 @@ class BrokerPipelineTests(unittest.TestCase):
         self.addCleanup(self.factory.stop)
         with patch.dict(os.environ, {}, clear=True):
             registration = Mock()
-            registration.admits.side_effect = lambda device_id: device_id in {"t1", "sm1", "ac1"}
+            registration.admits.side_effect = lambda device_id: device_id in {"t1", "sm1", "ac1", "CAR-01"}
             self.gateway = Gateway("gw", registration=registration)
         self.private = self.gateway.private_mqtt.client
         self.public = self.gateway.public_mqtt.client
@@ -67,7 +71,7 @@ class BrokerPipelineTests(unittest.TestCase):
         return json.loads(self.public.publish.call_args.args[1])
 
     def test_distinct_connections_and_subscriptions(self):
-        self.assertEqual([row[0][0] for row in self.connections], ["gw-private", "gw-public"])
+        self.assertEqual([row[0][0] for row in self.connections], ["gw-private", "s05-group08-run1-gateway"])
         self.assertEqual([row[1]["host"] for row in self.connections], ["localhost", "public-broker"])
         self.gateway._on_private_connect(self.private)
         self.gateway._on_public_connect(self.public)
@@ -149,6 +153,7 @@ class BrokerPipelineTests(unittest.TestCase):
             raw, trace = queue.get_nowait()
             worker.process(raw, trace)
             queue.task_done()
+        self.assertEqual(len(store.raw_events), 1)
         self.assertEqual(len(store.events), 1)
         event = store.events[UUID(envelope["event_id"])]
         self.assertEqual(event.raw_event, envelope)
@@ -160,6 +165,51 @@ class BrokerPipelineTests(unittest.TestCase):
             subscriber.on_message(None, None, message("my-house/gw/out", {"type": kind}))
         self.assertTrue(queue.empty())
         self.assertEqual(len(store.stages), stages_before_control)
+
+    def test_s05_ev_sensor_validation_reads_value_before_metric_checks(self):
+        cases = (("CAR-01", "battery_charge", 80),
+                 ("CAR-01-PWR", "charging_power", 8),
+                 ("CAR-01-TEMP", "charger_temperature", 45),
+                 ("CAR-01-CONN", "connector_status", "connected"))
+        for device_id, metric, value in cases:
+            with self.subTest(device_id=device_id, metric=metric):
+                payload = {"sensor_id": device_id, "value": value, "timestamp": self.reading["timestamp"]}
+                self.assertTrue(Gateway._valid_sensor_message(device_id, metric, payload))
+
+    def test_s05_published_fixture_shape_flows_to_typed_storage_with_string_id(self):
+        queue, store, transformer = Queue(), MemoryStore(), EventTransformer()
+        subscriber = Subscriber("test.mosquitto.org", 1883, queue, store, transformer, 1, 1)
+        source = {
+            "event_id": "s05-trace-01", "run_id": "synthetic-run-01",
+            "device_id": "CAR-01", "timestamp": "2026-11-25T12:01:00Z",
+            "value": 80, "unit": "%", "sensor_field": "battery_charge",
+        }
+        subscriber.on_message(None, None, message(
+            "128-354/s05/group08-run1/telemetry/CAR-01", source
+        ))
+        self.assertEqual(queue.qsize(), 1)
+        raw, trace = queue.get_nowait()
+        self.assertEqual(raw["event_id"], "s05-trace-01")
+        self.assertEqual(raw["metric"], "battery_charge")
+        self.assertEqual(raw["type"], "telemetry")
+        worker = Worker(queue, store, transformer)
+        worker.process(raw, trace)
+        queue.task_done()
+        self.assertIn("s05-trace-01", store.raw_events)
+        self.assertEqual(store.raw_events["s05-trace-01"], raw)
+        event = store.events["s05-trace-01"]
+        self.assertEqual(str(event.numeric_value), "80")
+        self.assertEqual(event.unit, "%")
+        self.assertEqual(event.observed_at.isoformat(), "2026-11-25T12:01:00+00:00")
+
+    def test_non_uuid_ids_are_still_rejected_on_lesson11_baseline_topic(self):
+        queue, store, transformer = Queue(), MemoryStore(), EventTransformer()
+        subscriber = Subscriber("public-broker", 1883, queue, store, transformer, 1, 1)
+        fixture = {"type": "telemetry", "event_id": "not-a-uuid", "device_id": "t1",
+                   "metric": "temperature", "value": 25, "timestamp": 1793635200, "unit": "C"}
+        subscriber.on_message(None, None, message("my-house/gw/out", fixture))
+        self.assertTrue(queue.empty())
+        self.assertEqual(store.stages[-1]["stage"], "message_rejected")
 
     def test_false_telemetry_is_stored_and_malformed_envelope_is_rejected(self):
         self.send_reading({"sensor_id": "sm1", "value": False, "timestamp": self.reading["timestamp"]},

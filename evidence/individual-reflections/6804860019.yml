@@ -1,0 +1,28 @@
+student_id: "6804860019"
+reflections:
+  - topic: "Contribution and coordination"
+    reflection: >-
+      DRAFT FOR STUDENT REVIEW: My assigned workstream is W5/W6, covering end-to-end testing, the recovery
+      runbook, cost comparison and submission packaging. I used the supplied team playbook and repository
+      snapshot to identify the required evidence files and the acceptance tests. I ran the initial Docker
+      startup and health checks on my computer and confirmed that the dashboard and API were reachable.
+      I must add my actual GitHub branch, commit/PR references and the final test evidence before submission.
+    evidence_refs:
+      - README.md
+      - compose.yaml
+      - evidence/group-answer.yml
+  - topic: "Verification, AI use and remaining work"
+    reflection: >-
+      DRAFT FOR STUDENT REVIEW: I used ChatGPT to help inspect the code, prepare a runbook and identify
+      mismatches between the fixtures and the current implementation. I should review the patch, run the
+      external MQTT test, record the four failure investigations, measure S05-C30 only when a working
+      prototype reservation lookup exists, and complete the GitHub submission steps. The reported local
+      startup and API health check are not proof that the S05 acceptance tests passed.
+    evidence_refs:
+      - evidence/ai-use/6804860019.yml
+      - evidence/debugging.yml
+      - evidence/cost-benefit.yml
+      - README.md
+ai_entry_ids:
+  - AI-W5-01
+integrity_confirmation: false # Set to true only after personally reviewing and confirming this reflection.

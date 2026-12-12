@@ -3,7 +3,7 @@ import json
 import logging
 import os
 import paho.mqtt.client as mqtt
-from configurations.constants import APPLICATION_IN, APPLICATION_OUT, PUBLIC_RUN_ID
+from configurations.constants import APPLICATION_IN, APPLICATION_OUT, S05_RUN_ID
 from mqtt_connection import MqttConnection
 
 
@@ -11,7 +11,7 @@ class ActuatorMqtt:
     def __init__(self, connection_factory=MqttConnection):
         self._status = lambda payload: None
         self._reconnect = lambda: None
-        self.connection = connection_factory(f"{PUBLIC_RUN_ID}-backend" if PUBLIC_RUN_ID else "lesson-10-backend", self._on_connect, self._on_message,
+        self.connection = connection_factory(f"s05-{S05_RUN_ID}-backend", self._on_connect, self._on_message,
             host=os.getenv("PUBLIC_MQTT_HOST", "public-broker"),
             port=int(os.getenv("PUBLIC_MQTT_PORT", "1883")))
 

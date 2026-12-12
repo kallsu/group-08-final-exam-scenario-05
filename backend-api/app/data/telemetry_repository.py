@@ -36,7 +36,7 @@ class TelemetryRepository:
     def history(self, filters, limit, offset):
         """Return a stable page and the matching count."""
         where, args = self._where(filters, "observed_at")
-        columns = "event_id, device_id, metric, observed_at, received_at, numeric_value, boolean_value, unit"
+        columns = "event_id, device_id, metric, observed_at, received_at, numeric_value, boolean_value, text_value, unit"
         with self._connection() as conn:
             # Repeatable read keeps the count and page consistent during inserts.
             conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -48,7 +48,7 @@ class TelemetryRepository:
         """Return the newest reading for each device and metric."""
         where, args = self._where(filters, "observed_at")
         with self._connection() as conn:
-            return conn.execute("SELECT DISTINCT ON (device_id, metric) device_id, metric, observed_at, numeric_value, boolean_value, unit FROM telemetry_events" + where + " ORDER BY device_id, metric, observed_at DESC, event_id DESC", args).fetchall()
+            return conn.execute("SELECT DISTINCT ON (device_id, metric) event_id, device_id, metric, observed_at, numeric_value, boolean_value, text_value, unit FROM telemetry_events" + where + " ORDER BY device_id, metric, observed_at DESC, event_id DESC", args).fetchall()
 
     def traces(self, filters, limit, offset):
         """Return newest trace stages and the matching count."""

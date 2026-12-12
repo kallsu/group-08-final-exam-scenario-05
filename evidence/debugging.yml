@@ -1,0 +1,77 @@
+cases:
+  - id: F-01
+    student_id: "6704860024"
+    trigger: "S05-X23: publish the same synthetic event ID twice to the run-scoped S05 telemetry topic."
+    observed: >-
+      Live failure test not yet run in the submitted environment. Static inspection shows raw_events and
+      telemetry_events use ON CONFLICT (event_id) DO NOTHING, and the user-reported startup check showed
+      all nine Compose services running with the API and database healthy. No independent broker capture
+      or one-row SQL result has been supplied.
+    diagnosis: >-
+      The storage path is designed to deduplicate by event ID. This is a code-level expectation only until
+      the repeated publish and database queries are captured.
+    rerun_outcome: >-
+      Pending live execution. Do not mark recovered or passed until the duplicate is observed, one raw row
+      and one processed row are queried, and the database_duplicate trace is captured.
+    evidence_refs:
+      - fixtures/scenario-cases.yml
+      - ingestion/database.py
+      - ingestion/worker.py
+      - tests/test_broker_pipeline.py
+  - id: F-02
+    student_id: "6704860020"
+    trigger: >-
+      S05-X24: inject one processed SQL write failure for the fixed failed event ID, restore the table,
+      query the failed ID again, then publish the fresh follow-up ID.
+    observed: >-
+      Live SQL write-failure injection has not been run. Static inspection shows the worker attempts to save
+      the accepted raw event before inserting the processed row and records database_write_failed when
+      the processed insert raises. No actual write-error log, raw/SQL query pair or fresh-event rerun is
+      present in the supplied evidence.
+    diagnosis: >-
+      The worker has a separate raw-write and processed-write boundary. The failure outcome must be
+      established by an injected database failure; no automatic replay is assumed by this runbook.
+    rerun_outcome: >-
+      Pending live execution. After restoring the processed table, record the failed ID as missed unless
+      an explicit replay is performed and verified. Then record the fresh event's raw row, SQL row and ID.
+    evidence_refs:
+      - fixtures/scenario-cases.yml
+      - ingestion/worker.py
+      - ingestion/database.py
+      - README.md
+  - id: F-03
+    student_id: "6704860016"
+    trigger: "S05-X25: publish the battery_charge fixture with a non-numeric value."
+    observed: >-
+      Live malformed-message test has not been run. Static inspection shows EventTransformer validates
+      numeric metric values before the worker queues or stores an accepted event. No captured rejection
+      reason or empty raw/SQL query result has been supplied.
+    diagnosis: >-
+      A string value for battery_charge should be rejected by the numeric metric validator before raw or
+      processed persistence. This remains an expected outcome until the malformed fixture is published.
+    rerun_outcome: >-
+      Pending live execution. Capture the message_rejected reason and confirm zero rows in both tables
+      for the exact event ID.
+    evidence_refs:
+      - fixtures/scenario-cases.yml
+      - ingestion/event_transformer.py
+      - ingestion/subscriber.py
+      - README.md
+  - id: F-04
+    student_id: "6704860019"
+    trigger: "S05-X26: stop PostgreSQL reads while requesting the telemetry API, then restore PostgreSQL."
+    observed: >-
+      The user ran the base stack startup check: all nine services were running, and GET /api/v1/health
+      returned status ok with database ok. The SQL read interruption itself has not been performed, so
+      no HTTP 503 response or post-recovery event read has been captured.
+    diagnosis: >-
+      Telemetry route handlers catch database exceptions and return a safe HTTP 503 response. The
+      interrupted-read and post-restart behaviour still needs a live test.
+    rerun_outcome: >-
+      Pending live execution. Record the safe HTTP 503 response while PostgreSQL is stopped, restore the
+      service, and query the same event ID successfully before marking recovery.
+    evidence_refs:
+      - fixtures/scenario-cases.yml
+      - backend-api/app/routes/telemetry_routes.py
+      - backend-api/app/data/telemetry_repository.py
+      - README.md

@@ -1,0 +1,44 @@
+requirement_id: S05-R30
+intended_user: Authorised fleet charging coordinator
+activity: Identify which car holds a charger reservation slot and which request was rejected
+procedure: >-
+  Present the same task to the same operator twice: CAR-01 and CAR-02 request CHARGER-01 for
+  10:00 UTC, with CAR-01 confirmed first. Start the stopwatch when the task is presented and
+  stop when the operator correctly identifies CAR-01 as confirmed and CAR-02 as rejected.
+  Record manual and prototype elapsed times in seconds and calculate prototype minus manual.
+evidence_refs:
+  - fixtures/scenario-cases.yml
+  - README.md
+baseline:
+  value: null
+  unit: s
+  source: Pending observed manual stopwatch run; no timing supplied yet.
+  kind: pending
+prototype:
+  value: null
+  unit: s
+  source: Pending observed prototype stopwatch run; reservation lookup interface is not exposed in the supplied snapshot.
+  kind: pending
+one_time_cost:
+  value: null
+  currency: THB
+  source: Actual development hours and any sourced setup or hardware cost have not been provided.
+annual_operating_cost:
+  value: null
+  currency: THB
+  source: No paid hosting or hardware deployment cost has been evidenced.
+assumptions:
+  - Use the same operator, task wording, start point, stop point and stopwatch for both runs.
+  - Correct answer in both runs is CAR-01 confirmed and CAR-02 rejected for the same CHARGER-01 slot.
+  - Difference is prototype minus manual; negative means faster and positive means slower.
+  - Do not infer annual savings or payback from one timed task.
+difference: null
+annual_benefit: null
+annual_net_benefit: null
+simple_payback_years: null
+missing_inputs:
+  - Observed manual lookup time in seconds.
+  - Observed prototype lookup time in seconds.
+  - A usable prototype reservation lookup flow; the supplied snapshot only defines a helper function.
+  - Actual group development hours and a documented labour-cost basis, if valuing labour.
+  - Task frequency and sourced recurring cost data before annual benefit or payback can be calculated.

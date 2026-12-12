@@ -23,10 +23,14 @@ class SubmissionContractTests(unittest.TestCase):
         group = load(ROOT / "template/group.example.yml")
         for name in [*group["paths"]["dependencies"], group["paths"]["compose"],
                      group["runtime"]["probe_fixture"], "fixtures/scenario-cases.yml",
-                     "mqtt_connection.py", "registration_client.py", "group.yml",
+                     "mqtt_connection.py", "registration_client.py",
                      "README.md", "SCENARIO.md", "RUBRIC.md", "STUDENT-GUIDE.md",
                      "AI-EVIDENCE.md", "GITHUB-ACTIONS.md"]:
             shutil.copy(ROOT / name, self.root / name)
+        # Use the schema's synthetic group fixture for these unit tests. The
+        # real repository roster is deliberately tested by the release
+        # validator, not mixed into single-member contract fixtures.
+        shutil.copy(ROOT / "template/group.example.yml", self.root / "group.yml")
         for stem in ("group-answer", "cost-benefit", "debugging", "run", "runtime", "tests"):
             self.copy_example(stem, f"evidence/{stem}.yml")
         for stem in ("ai-use", "individual-reflections"):
@@ -50,7 +54,8 @@ class SubmissionContractTests(unittest.TestCase):
         self.assertEqual(validate(self.root, generated=True)["group_id"], "group-demo")
 
     def test_duplicate_yaml_key_rejected(self):
-        self.replace("group.yml", '"scenario_id": "S05",', '"scenario_id": "S05", "scenario_id": "S05",')
+        self.replace("group.yml", '\"scenario_id\": \"S05\",',
+                     '\"scenario_id\": \"S05\", \"scenario_id\": \"S05\",')
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             validate(self.root)
 
@@ -75,9 +80,27 @@ class SubmissionContractTests(unittest.TestCase):
             validate(self.root)
 
     def test_cost_difference_uses_prototype_minus_baseline(self):
-        self.replace("evidence/cost-benefit.yml", '"difference": -20', '"difference": 20')
+        import yaml
+        path = self.root / "evidence/cost-benefit.yml"
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data["baseline"]["value"] = 45
+        data["prototype"]["value"] = 20
+        data["baseline"]["kind"] = data["prototype"]["kind"] = "measured"
+        data["difference"] = 20  # Deliberately wrong: expected -25.
+        path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "prototype minus baseline"):
             validate(self.root)
+
+    def test_unmeasured_cost_timings_and_difference_may_be_null(self):
+        import yaml
+        path = self.root / "evidence/cost-benefit.yml"
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data["baseline"].update(value=None, kind="pending", source="Not measured yet")
+        data["prototype"].update(value=None, kind="pending", source="Not measured yet")
+        data["difference"] = None
+        data["missing_inputs"].append("Observed stopwatch timings")
+        path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+        self.assertEqual(validate(self.root)["group_id"], "group-demo")
 
     def test_escaping_evidence_path_rejected(self):
         self.replace("evidence/group-answer.yml", "SCENARIO.md", "../SCENARIO.md")

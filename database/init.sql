@@ -1,7 +1,7 @@
 CREATE TABLE ingestion_trace_events (
     trace_event_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     trace_id       UUID NOT NULL,
-    event_id       UUID,
+    event_id       TEXT,
     stage          TEXT NOT NULL
                    CHECK (stage IN (
                        'mqtt_received',
@@ -42,7 +42,7 @@ CREATE INDEX ix_ingestion_trace_id_time
 
 
 CREATE TABLE telemetry_events (
-    event_id      UUID PRIMARY KEY,
+    event_id      TEXT PRIMARY KEY,
     device_id     TEXT NOT NULL,
     metric        TEXT NOT NULL
                   CHECK (metric IN (
@@ -77,7 +77,7 @@ CREATE TABLE telemetry_events (
             metric = 'connector_status'
             AND numeric_value IS NULL
             AND boolean_value IS NULL
-            AND text_value IN ('locked', 'unlocked')
+            AND text_value IN ('connected', 'locked', 'unlocked', 'disconnected')
         )
     )
 );
@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS device_registrations (
 );
 
 CREATE TABLE IF NOT EXISTS raw_events (
-    event_id    UUID PRIMARY KEY,
+    event_id    TEXT PRIMARY KEY,
     device_id   TEXT NOT NULL,
     received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     raw_payload JSONB NOT NULL
