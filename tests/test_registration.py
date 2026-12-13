@@ -1,4 +1,4 @@
-"""Registration contracts; optional real PostgreSQL checks use a disposable schema.
+﻿"""Registration contracts; optional real PostgreSQL checks use a disposable schema.
 
 Set REGISTRATION_TEST_DATABASE_URL only to an isolated test database for SQL checks.
 """
@@ -60,10 +60,10 @@ class RegistrationTests(unittest.TestCase):
 
     def test_fresh_catalogue_and_layout_are_independent_of_registration(self):
         devices = self.client.get("/api/v1/devices/catalogue").json()["devices"]
-        self.assertEqual(len(devices), 28)
+        self.assertEqual(len(devices), 34)
         self.assertEqual([d["device_id"] for d in devices], sorted(DEVICE_REGISTRY))
         validate_layout(DEVICE_REGISTRY)
-        self.assertEqual(sum(map(len, ROOM_LAYOUT.values())), 28)
+        self.assertEqual(sum(map(len, ROOM_LAYOUT.values())), 34)
         self.assertEqual(next(d for d in devices if d["device_id"] == "ac1")["commands"], {"set_power": [False, True]})
         self.assertEqual(self.client.get("/api/v1/registrations").json(), {
             "registrations": [], "gateway": {"state": "unknown", "acknowledged_at": None, "revision": None}})
@@ -261,3 +261,4 @@ class PostgreSQLRegistrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
