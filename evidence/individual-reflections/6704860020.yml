@@ -1,0 +1,26 @@
+student_id: "6704860020"
+reflections:
+  - topic: "Contribution"
+    reflection: "As team leader and W2 owner (DaveSKS), I set up Phase 0 on the assigned repository,
+     configured group.yml (including fixing the required runtime fields after CI check feedback), 
+     created the 5 GitHub issues for the team, implemented S05 external MQTT subscription in ingestion/subscriber.py,
+     added raw_events persistence using the shared psycopg pool in ingestion/database.py, and wired raw-first saving inside ingestion/worker.py.
+     I also led PR #7 (linked to Issue #2) and reviewed Member 1's PR."
+    evidence_refs:
+      - "group.yml"
+      - "ingestion/subscriber.py"
+      - "ingestion/database.py"
+      - "ingestion/worker.py"
+  - topic: "AI verification"
+    reflection: "I reviewed and tested every AI suggestion against the actual repository instead of copying blindly. 
+     When the initial save_raw_event snippet used self.connection and group.yml missed runtime fields, 
+     I caught both through inspection and GitHub Actions logs, fixed them, and verified F-02 live in Docker 
+     by simulating an UndefinedTable SQL write failure and confirming raw_events preserved event 22222222-2222-4222-8222-222222222222 
+     while ingestion logged the safe failure trace."
+    evidence_refs:
+      - "ingestion/database.py"
+      - "ingestion/worker.py"
+ai_entry_ids:
+  - "AI-01"
+  - "AI-02"
+integrity_confirmation: true
