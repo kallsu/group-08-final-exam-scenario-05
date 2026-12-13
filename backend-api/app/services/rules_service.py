@@ -13,16 +13,31 @@ def evaluate_ev_rule(metric: str, value: float | str) -> dict | None:
 
 
 def reserve_charger(conn, charger_id: str, car_id: str, slot_time: str) -> str:
-    """First confirmed reservation wins; conflicting requests are rejected."""
+    """First confirmed reservation wins; record rejected requests."""
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO reservations (charger_id, car_id, slot_time, status)
+            INSERT INTO reservations
+                (charger_id, car_id, slot_time, status)
             VALUES (%s, %s, %s, 'confirmed')
-            ON CONFLICT (charger_id, slot_time) DO NOTHING
+            ON CONFLICT (charger_id, slot_time)
+                WHERE status = 'confirmed'
+            DO NOTHING
             """,
             (charger_id, car_id, slot_time),
         )
+
         won = cur.rowcount == 1
+
+        if not won:
+            cur.execute(
+                """
+                INSERT INTO reservations
+                    (charger_id, car_id, slot_time, status)
+                VALUES (%s, %s, %s, 'rejected')
+                """,
+                (charger_id, car_id, slot_time),
+            )
+
     conn.commit()
     return "confirmed" if won else "rejected"

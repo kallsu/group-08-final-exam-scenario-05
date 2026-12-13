@@ -1,4 +1,4 @@
-CREATE TABLE ingestion_trace_events (
+﻿CREATE TABLE ingestion_trace_events (
     trace_event_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     trace_id       UUID NOT NULL,
     event_id       TEXT,
@@ -103,6 +103,8 @@ CREATE TABLE IF NOT EXISTS reservations (
     car_id         TEXT NOT NULL,
     slot_time      TIMESTAMPTZ NOT NULL,
     status         TEXT NOT NULL CHECK (status IN ('confirmed', 'rejected')),
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (charger_id, slot_time)
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+
 );
+CREATE UNIQUE INDEX IF NOT EXISTS reservations_confirmed_slot_idx ON reservations (charger_id, slot_time) WHERE status = 'confirmed';
+
