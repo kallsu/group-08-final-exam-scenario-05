@@ -230,3 +230,52 @@ The actual evidence validation is expected to remain blocked until all five stud
 
 Before merge, every member must provide their own `evidence/ai-use/<student-id>.yml` and `evidence/individual-reflections/<student-id>.yml`. The final build workflow runs the isolated runtime probes and generates `evidence/run.yml`, `evidence/runtime.yml` and `evidence/tests.yml`; the ZIP is only ready after that workflow succeeds.
 
+
+### W5/W6 observed verification results
+
+- Local MQTT telemetry: one raw and one processed record.
+- Mobile dashboard: CAR-01 battery charge displayed at 80%.
+- F-01: Duplicate storage prevented.
+- F-02: Raw data retained during an injected SQL write failure.
+- F-03: Invalid numeric telemetry rejected.
+- F-04: Safe HTTP 503 returned during PostgreSQL outage.
+- Recovery: Original reading available after database restart.
+- Automated tests: 112 passed, 9 skipped, 0 failed.
+- External MQTT: Connection attempts failed; external acceptance remains pending.
+
+### C30 measured reservation lookup
+
+The manual booking log and prototype lookup identified
+CAR-01 as confirmed and CAR-02 as rejected for CHARGER-01
+at 10:00 UTC.
+
+Run the local prototype lookup:
+
+    powershell -ExecutionPolicy Bypass -File tools/reservation-lookup.ps1
+
+Results:
+
+- Manual lookup: 7.56 seconds.
+- Prototype lookup: 3.16 seconds.
+- Difference: -4.40 seconds.
+- Observed time reduction: 58.2%.
+
+Only one trial per method was performed. The operator knew
+the expected answer. Annual savings and payback remain unknown.
+
+### Actual F-02 fault injection
+
+The recorded local investigation used a temporary CHECK
+constraint instead of renaming the processed table.
+
+Inject the failure:
+
+    ALTER TABLE telemetry_events ADD CONSTRAINT f02_test_failure CHECK (event_id <> 's05-failure-02');
+
+Remove the failure:
+
+    ALTER TABLE telemetry_events DROP CONSTRAINT IF EXISTS f02_test_failure;
+
+Publish the separate fresh event after removing the constraint.
+The original failed event was not automatically replayed.
+

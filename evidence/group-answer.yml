@@ -37,10 +37,10 @@ requirements:
       - SCENARIO.md
   - id: US-03
     implementation: >-
-      Partially implemented. reserve_charger() inserts a confirmed reservation and uses the unique
-      charger/slot constraint so the first successful insert wins. The snapshot does not expose this
-      helper through a reservation API or dashboard lookup flow; the acceptance behaviour is not yet
-      demonstrated from the prototype UI.
+      Verified locally through the reservation service and SQL lookup.
+      CAR-01 was confirmed and CAR-02 was recorded as rejected
+      for the same CHARGER-01 booking slot. A command-line
+      lookup is available, but no reservation dashboard exists.
     evidence_refs:
       - backend-api/app/services/rules_service.py
       - database/init.sql
@@ -85,10 +85,11 @@ requirements:
       - README.md
   - id: US-07
     implementation: >-
-      Not yet demonstrated. The fixed manual/prototype task and calculation procedure are documented,
-      but the supplied snapshot has no reservation lookup interface to use as the prototype run. Keep
-      both stopwatch values and their difference null until the feature is available and both runs are
-      measured. Keep annual savings and payback null without sourced frequency and cost inputs.
+      Measured locally using the same operator and booking task.
+      The manual lookup took 7.56 seconds and the prototype
+      lookup took 3.16 seconds, a difference of -4.40 seconds.
+      Both identified the correct confirmed and rejected requests.
+      Only one trial per method was performed.
     evidence_refs:
       - backend-api/app/services/rules_service.py
       - fixtures/scenario-cases.yml
@@ -117,9 +118,9 @@ responsible_data_handling: >-
   and Society translation of the PDPA (https://mdes.go.th/law/detail/3577-Personal-Data-Protection-Act-B-E--2562--2019).
 limitations: >-
   This is a simulated teaching prototype, not a production
-  charger controller. No physical vehicle or safety interlock
-  is controlled. All four reliability investigations passed
-  locally. External MQTT connectivity could not be established,
-  so the local broker was used for testing. EV command/state
-  integration and reservation lookup remain incomplete.
-  The C30 stopwatch comparison has not yet been measured.
+  charger controller. All four reliability investigations
+  were demonstrated locally. External MQTT connectivity
+  could not be established. EV command/state integration
+  remains incomplete. Reservation lookup is command-line
+  only. The C30 comparison used one trial per method.
+  Annual savings and payback cannot be established.
