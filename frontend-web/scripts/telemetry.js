@@ -28,7 +28,8 @@ function chart(rows, metric, start, end) {
 function cards(latest, now) {
   const baseCards = sensors.map(([id, metric]) => { const r = latest.find(v => v.device_id === id && v.metric === metric); const fresh = r && typeof r.boolean_value === 'boolean' && now - new Date(r.observed_at) <= 90000; const value = fresh ? String(r.boolean_value) : 'unknown'; return `<article><p class="eyebrow">${esc(metric)} / ${esc(id)}</p><strong class="status ${value}">${value}</strong><p>${r ? `Observed ${timeMarkup(r.observed_at)}` : 'No observation yet'}</p></article>`; });
   const evCards = evSensors.map(([id, metric]) => { const r = latest.find(v => v.device_id === id && v.metric === metric); const val = r ? (r.numeric_value ?? r.text_value ?? 'unknown') : 'unknown'; const unit = r?.unit ? ` ${esc(r.unit)}` : ''; const evId = r?.event_id ? `<p class="eyebrow">Event: ${esc(r.event_id)}</p>` : ''; return `<article><p class="eyebrow">${esc(metric)} / ${esc(id)}</p><strong class="status">${esc(String(val))}${unit}</strong>${evId}<p>${r ? `Observed ${timeMarkup(r.observed_at)}` : 'No observation yet'}</p></article>`; });
-  return [...evCards, ...baseCards].join('');
+  const ruleCards = latest.filter(r => r.metric === 'scenario_status').map(r => `<article><p class="eyebrow">Automation / ${esc(r.device_id)}</p><strong class="status">${esc(String(r.text_value ?? 'unknown'))}</strong><p class="eyebrow">Event: ${esc(r.event_id)}</p><p>${timeMarkup(r.observed_at)}</p></article>`);
+  return [...evCards, ...ruleCards, ...baseCards].join('');
 }
 /** Draw a separate step path for each Boolean sensor. */
 function timelines(rows, start, end) {

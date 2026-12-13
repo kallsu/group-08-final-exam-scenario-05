@@ -11,6 +11,7 @@ import time
 from threading import Lock
 
 from configurations.device_registry import DEVICE_REGISTRY
+from configurations.device_registry import validate_command
 from configurations.room_layout import ROOM_LAYOUT, DEVICE_ROOMS
 
 
@@ -38,8 +39,15 @@ class Environment:
 
         # Starting values leave room for cooling. PM2.5 stays an integer, and
         # the two alarm sensors have no simulated smoke or gas-leak event.
+        ev_defaults = {
+            "battery_charge": 80,
+            "charging_power": 0,
+            "charger_temperature": 30.0,
+            "connector_status": "connected",
+        }
         self._defaults = {
-            device_id: (30.0 if spec.metric == "temperature" else
+            device_id: (ev_defaults[spec.metric] if spec.metric in ev_defaults else
+                        30.0 if spec.metric == "temperature" else
                         30 if spec.metric == "pm25" else False)
             for device_id, spec in DEVICE_REGISTRY.items() if spec.kind == "sensor"
         }
@@ -47,6 +55,14 @@ class Environment:
         # Keep the starting value separate so a switched-off actuator can
         # gradually restore a reading instead of resetting it immediately.
         self._values = dict(self._defaults)
+        self._ev_state = {
+            "charging": True,
+            "charging_switch": "on",
+            "power_controller": "unlimited",
+            "cooling_fan": "off",
+            "connector_lock": "unlocked",
+            "connector_removable": True,
+        }
 
         # Each sensor has its own time for the last completed tick.
         self._updated = {device_id: self._clock() for device_id in self._values}
@@ -203,7 +219,85 @@ class Environment:
                 if profile != self._profile(room, DEVICE_REGISTRY[sensor_id].metric):
                     self._updated[sensor_id] = now
 
-    def get_telemetry_value(self, device_id: str) -> float | int | bool:
+    def apply_ev_command(self, command: object, value: object, *, trigger_metric=None, trigger_value=None) -> dict:
+        """Apply a validated charger command and return the resulting state/effect."""
+        validate_command("CHARGER-01", command, value)
+        metric_devices = {
+            "battery_charge": ("CAR-01", "CAR-02"),
+            "charging_power": ("CAR-01-PWR",),
+            "charger_temperature": ("CAR-01-TEMP",),
+            "connector_status": ("CAR-01-CONN",),
+        }
+        if trigger_metric is not None:
+            if trigger_metric not in metric_devices and trigger_metric != "scenario_status":
+                raise ValueError("Unsupported EV trigger metric")
+            if trigger_metric in ("battery_charge", "charging_power", "charger_temperature"):
+                ranges = {
+                    "battery_charge": (0, 100),
+                    "charging_power": (0, 50),
+                    "charger_temperature": (-10, 100),
+                }
+                if (type(trigger_value) not in (int, float)
+                        or not ranges[trigger_metric][0] <= trigger_value <= ranges[trigger_metric][1]):
+                    raise ValueError("EV trigger value must be numeric")
+            elif (trigger_metric == "connector_status"
+                  and trigger_value not in ("connected", "locked", "unlocked", "disconnected")):
+                raise ValueError("Invalid connector trigger value")
+            elif (trigger_metric == "scenario_status"
+                  and trigger_value != "connector locked when active and unlocked after completion"):
+                raise ValueError("Invalid scenario trigger value")
+
+        with self._lock:
+            if trigger_metric in metric_devices:
+                for device_id in metric_devices[trigger_metric]:
+                    self._values[device_id] = trigger_value
+
+            if trigger_metric == "scenario_status" and command == "lock_connector":
+                self._ev_state["charging"] = value
+            if command == "set_power":
+                self._ev_state["charging"] = value
+                self._ev_state["charging_switch"] = "on" if value else "off"
+            elif command == "stop_charging":
+                self._ev_state["charging"] = not value
+                self._ev_state["charging_switch"] = "off" if value else "on"
+            elif command == "limit_power":
+                current = self._values["CAR-01-PWR"]
+                self._values["CAR-01-PWR"] = min(current, value)
+                self._ev_state["power_controller"] = "limited"
+            elif command == "start_fan":
+                self._ev_state["cooling_fan"] = "on" if value else "off"
+                if value:
+                    self._values["CAR-01-TEMP"] = min(self._values["CAR-01-TEMP"], 42.0)
+            elif command == "lock_connector":
+                self._ev_state["connector_lock"] = "locked" if value else "unlocked"
+                self._ev_state["connector_removable"] = not (value or self._ev_state["charging"])
+                self._values["CAR-01-CONN"] = "locked" if value else "unlocked"
+
+            reported_state = {
+                "set_power": self._ev_state["charging_switch"],
+                "stop_charging": self._ev_state["charging_switch"],
+                "limit_power": self._ev_state["power_controller"],
+                "start_fan": self._ev_state["cooling_fan"],
+                "lock_connector": self._ev_state["connector_lock"],
+            }[command]
+            effect = {
+                "battery_charge": self._values["CAR-01"],
+                "charging_power": self._values["CAR-01-PWR"],
+                "charger_temperature": self._values["CAR-01-TEMP"],
+                "connector_status": self._values["CAR-01-CONN"],
+                "connector_removable": self._ev_state["connector_removable"],
+            }
+            return {"reported_state": reported_state, "states": dict(self._ev_state), "effect": effect}
+
+    def disconnect_connector(self) -> bool:
+        """Simulate physical removal, refusing while an active session is locked."""
+        with self._lock:
+            if self._ev_state["charging"] and self._ev_state["connector_lock"] == "locked":
+                return False
+            self._values["CAR-01-CONN"] = "disconnected"
+            return True
+
+    def get_telemetry_value(self, device_id: str) -> float | int | bool | str:
         """Return one sensor's latest calculated value for the HTTP route."""
 
         with self._lock:

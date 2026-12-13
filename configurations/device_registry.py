@@ -130,7 +130,8 @@ def validate_command(device_id: object, command: object, value: object) -> None:
         raise ValueError(f"Unsupported command for {device_id}: {command}")
 
     if not command_spec.accepts(value):
-        raise ValueError(f"Invalid value for {command}: expected a JSON boolean")
+        allowed = "JSON boolean" if command_spec.value_type is bool else command_spec.value_type.__name__
+        raise ValueError(f"Invalid value for {command}: expected {allowed}")
 
 
 def parse_application_command(payload: object) -> tuple[str, str, bool]:
@@ -226,6 +227,7 @@ def catalogue_entry(device_id: str) -> dict:
         "charger_temperature": "charger_temp_sensor", "connector_status": "connector_sensor",
     }
     device_type = (sensor_types[spec.metric] if spec.kind == "sensor" else
+                   "ev_charger" if device_id == "CHARGER-01" else
                    "air_conditioner" if device_id.startswith("ac") else "fan")
     entry = dict(device_id=device_id, kind=spec.kind, device_type=device_type,
                  metric=spec.metric, commands={name: list(command.allowed_values)

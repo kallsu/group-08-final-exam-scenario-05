@@ -6,11 +6,20 @@ import json
 import logging
 import os
 import uuid
+from collections import deque
+from threading import Lock
 
 import paho.mqtt.client as mqtt
 
-from configurations.constants import (APPLICATION_IN, APPLICATION_OUT, S05_RUN_ID, TOPIC_ROOT, s05_telemetry_topic)
-from configurations.device_registry import ACTUATOR_IDS, SENSOR_METRICS, parse_application_command, parse_actuator_status, sensor_matches
+from configurations.constants import (
+    APPLICATION_IN, APPLICATION_OUT, S05_NAMESPACE, S05_RUN_ID, TOPIC_ROOT,
+    s05_state_topic, s05_telemetry_topic,
+)
+from configurations.device_registry import (
+    ACTUATOR_IDS, SENSOR_METRICS, parse_application_command, parse_actuator_status,
+    sensor_matches, validate_command, validate_uuid,
+)
+from configurations.s05_command_auth import verify_s05_command
 from mqtt_connection import MqttConnection
 from registration_client import RegistrationClient
 
@@ -24,6 +33,9 @@ class Gateway:
         self.id = id
         self.registration = registration if registration is not None else RegistrationClient()
         self.statuses: dict[str, bool] = {}
+        self._s05_command_ids: set[str] = set()
+        self._s05_command_order = deque()
+        self._s05_command_lock = Lock()
         self.private_mqtt = MqttConnection(
             f"{id}-private", self._on_private_connect, self._on_private_message,
             host=os.getenv("PRIVATE_MQTT_HOST", "localhost"),
@@ -56,6 +68,7 @@ class Gateway:
 
     def _on_public_connect(self, client: mqtt.Client) -> None:
         client.subscribe(APPLICATION_IN, qos=1)
+        client.subscribe(f"{S05_NAMESPACE}/command/+", qos=1)
 
     def _send(self, data: dict) -> None:
         # All application-facing events share the /out topic as JSON text.
@@ -71,6 +84,11 @@ class Gateway:
         # Public clients can request commands, but cannot supply sensor readings.
         if message.topic == APPLICATION_IN and not getattr(message, "retain", False):
             self._handle_command(message.payload)
+            return
+        prefix = f"{S05_NAMESPACE}/command/"
+        if (message.topic.startswith(prefix) and "/" not in message.topic[len(prefix):]
+                and not getattr(message, "retain", False)):
+            self._handle_s05_command(message.topic[len(prefix):], message.payload)
 
     def _on_private_message(self, client: mqtt.Client, message: mqtt.MQTTMessage) -> None:
         # A device route has four parts: my-house / gw / device ID / metric.
@@ -126,6 +144,9 @@ class Gateway:
         elif metric == "status" and device_id in ACTUATOR_IDS:
             if getattr(message, "retain", False):
                 return
+            if device_id == "CHARGER-01":
+                self._handle_ev_report(payload)
+                return
             try:
                 status = parse_actuator_status(payload)
             except ValueError:
@@ -142,6 +163,128 @@ class Gateway:
                 qos=1,
                 retain=True,
             )
+
+    def _handle_s05_command(self, topic_device: str, payload: bytes) -> None:
+        """Accept only server-signed S05 commands; MQTT role claims are ignored."""
+        try:
+            data = json.loads(payload)
+            required = {
+                "event_id", "command_id", "run_id", "device_id", "command", "value", "signature"
+            }
+            optional = {"trigger_metric", "trigger_value", "source_event_id"}
+            if (not isinstance(data, dict) or not required <= data.keys()
+                    or data.keys() - required - optional
+                    or data["device_id"] != topic_device
+                    or topic_device != "CHARGER-01"
+                    or type(data["event_id"]) is not str
+                    or not 1 <= len(data["event_id"]) <= 200
+                    or not verify_s05_command(data, run_id=S05_RUN_ID)):
+                raise ValueError("Unauthorized or malformed S05 command")
+            validate_uuid(data["command_id"])
+            validate_command(data["device_id"], data["command"], data["value"])
+            if ("trigger_metric" in data) != ("trigger_value" in data):
+                raise ValueError("Invalid rule trigger")
+            if "trigger_metric" in data:
+                metric, value = data["trigger_metric"], data["trigger_value"]
+                if metric in ("battery_charge", "charging_power", "charger_temperature"):
+                    if (type(value) not in (int, float)
+                            or not self._valid_sensor_message(
+                                {"battery_charge": "CAR-01", "charging_power": "CAR-01-PWR",
+                                 "charger_temperature": "CAR-01-TEMP"}[metric],
+                                metric,
+                                {"sensor_id": {"battery_charge": "CAR-01", "charging_power": "CAR-01-PWR",
+                                               "charger_temperature": "CAR-01-TEMP"}[metric],
+                                 "value": value, "timestamp": 0},
+                            )):
+                        raise ValueError("Invalid rule trigger")
+                elif metric == "connector_status":
+                    if value not in ("connected", "locked", "unlocked", "disconnected"):
+                        raise ValueError("Invalid rule trigger")
+                elif metric == "scenario_status":
+                    if value != "connector locked when active and unlocked after completion":
+                        raise ValueError("Invalid rule trigger")
+                else:
+                    raise ValueError("Invalid rule trigger")
+            source_event_id = data.get("source_event_id")
+            if source_event_id is not None and (
+                    type(source_event_id) is not str or not source_event_id or len(source_event_id) > 200):
+                raise ValueError("Invalid source event ID")
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError, KeyError) as exc:
+            logger.warning("Rejected S05 command (%s)", type(exc).__name__)
+            return
+
+        if not self.registration.admits(topic_device):
+            logger.warning("Rejected S05 command because charger registration is unavailable")
+            return
+
+        command_id = data["command_id"]
+        with self._s05_command_lock:
+            if command_id in self._s05_command_ids:
+                logger.warning("Rejected duplicate S05 command command_id=%s", command_id)
+                return
+            if len(self._s05_command_order) == 4096:
+                self._s05_command_ids.remove(self._s05_command_order.popleft())
+            self._s05_command_order.append(command_id)
+            self._s05_command_ids.add(command_id)
+
+        device_command = {
+            "command": data["command"],
+            "value": data["value"],
+            "command_id": data["command_id"],
+        }
+        for field in ("trigger_metric", "trigger_value", "source_event_id"):
+            if field in data:
+                device_command[field] = data[field]
+        device_command.setdefault("source_event_id", data["event_id"])
+        result = self.private_mqtt.client.publish(
+            f"{TOPIC_ROOT}/{topic_device}/command",
+            json.dumps(device_command),
+            qos=1,
+        )
+        if result.rc != mqtt.MQTT_ERR_SUCCESS:
+            with self._s05_command_lock:
+                self._s05_command_ids.discard(command_id)
+                try:
+                    self._s05_command_order.remove(command_id)
+                except ValueError:
+                    pass
+            logger.error("S05 command publication failed command_id=%s", data["command_id"])
+
+    def _handle_ev_report(self, payload: object) -> None:
+        required = {
+            "type", "device_id", "command_id", "source_event_id", "command",
+            "reported_state", "states", "effect",
+        }
+        if (not isinstance(payload, dict) or set(payload) != required
+                or payload.get("type") != "ev_state"
+                or payload.get("device_id") != "CHARGER-01"
+                or type(payload.get("command_id")) is not str
+                or type(payload.get("reported_state")) is not str
+                or type(payload.get("states")) is not dict
+                or type(payload.get("effect")) is not dict):
+            logger.warning("Rejected invalid EV state report")
+            return
+        try:
+            validate_uuid(payload["command_id"])
+        except ValueError:
+            logger.warning("Rejected invalid EV state correlation")
+            return
+        state = {
+            "event_id": payload["source_event_id"] or payload["command_id"],
+            "command_id": payload["command_id"],
+            "source_event_id": payload["source_event_id"],
+            "run_id": S05_RUN_ID,
+            "device_id": payload["device_id"],
+            "command": payload["command"],
+            "reported_state": payload["reported_state"],
+            "states": payload["states"],
+            "effect": payload["effect"],
+        }
+        result = self.public_mqtt.client.publish(
+            s05_state_topic("CHARGER-01"), json.dumps(state), qos=1, retain=False
+        )
+        if result.rc != mqtt.MQTT_ERR_SUCCESS:
+            logger.error("S05 state publication failed command_id=%s", payload["command_id"])
 
     @staticmethod
     def _valid_sensor_message(device_id: str, metric: str, payload: object) -> bool:

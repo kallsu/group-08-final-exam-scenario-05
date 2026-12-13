@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 import psycopg
+from app.data.database_config import require_database_url
 from psycopg.rows import dict_row
 from app.entities.personal_access import Actor, PersonalRecord, SensitiveRecord, AccessError
 
@@ -18,12 +19,12 @@ PERSONAL_COLUMNS = "p.person_id, p.display_name, h.home_id, h.home_label"
 
 class PersonalAccessRepository:
     def __init__(self, url=None):
-        self.url = url or os.getenv("DATABASE_URL", "postgresql://postgres:postgres@postgres:5432/postgres")
+        self.url = url or os.getenv("DATABASE_URL")
 
     @contextmanager
     def _connection(self):
         try:
-            with psycopg.connect(self.url, row_factory=dict_row, connect_timeout=5,
+            with psycopg.connect(require_database_url(self.url), row_factory=dict_row, connect_timeout=5,
                                  options="-c statement_timeout=3000 -c lock_timeout=1000") as connection:
                 yield connection
             # psycopg context exit commits; commit exceptions are covered here too.

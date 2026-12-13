@@ -5,17 +5,15 @@
   telemetry and traces, and the browser dashboard displays the latest readings. The S05 update aligns
   the run-scoped 128-354/s05/{run_id}/telemetry/{device_id} subscriber with the published case shape,
   preserves the source event ID, accepts ISO-8601 timestamps, stores connector enum values, and returns
-  event IDs and text values for the EV dashboard cards. The external broker run is still required to
-  demonstrate the assessed end-to-end path.
+  event IDs and text values for EV dashboard cards. Live verification used the local broker and retained
+  the existing database volume. The external broker attempt failed at DNS resolution, so external
+  end-to-end acceptance remains unverified.
 requirements:
   - id: US-01
     implementation: >-
-      Verified locally. The S05 telemetry fixture s05-trace-01
-      was published using MQTT QoS 1 and stored as one raw
-      record and one processed SQL record. The 390 px browser
-      dashboard displayed CAR-01, the event ID and battery
-      charge of 80%. External MQTT acceptance and a second
-      clean end-to-end run remain pending.
+      C01 passed locally: the battery-at-80% synthetic event was accepted and stored in raw and processed
+      SQL, and charging stopped at 80%. This was a local-broker run; public-broker delivery was not
+      established. The prior s05-trace-01 result was not repeated during this verification.
     evidence_refs:
       - ingestion/subscriber.py
       - ingestion/event_transformer.py
@@ -25,30 +23,33 @@ requirements:
       - fixtures/scenario-cases.yml
   - id: US-02
     implementation: >-
-      Partially implemented. backend-api/app/services/rules_service.py defines threshold decisions for
-      battery charge, charging power and charger temperature. The supplied snapshot does not wire these
-      decisions through a live EV command, device-reported state and simulated effect. Do not claim the
-      four actuator behaviours have passed until the command and state path is integrated and observed.
+      C02-C07 are partial. Local rules were exercised after successful, non-duplicate database insertion:
+      charging stopped at 80%, power was limited to 7 kW, and cooling activated above 40 C. Active charging
+      and completion transitions were also exercised. The UI shows sensor-device values rather than the
+      CAR-01 fixture IDs/values for C02-C04, and its automation panel retains only the latest scenario
+      result, so it cannot show all C05-C07 outcomes together. These are observed local effects, not
+      external-broker results.
     evidence_refs:
       - backend-api/app/services/rules_service.py
       - configurations/device_registry.py
+      - configurations/s05_rules.py
+      - devices/ev_charger.py
       - SCENARIO.md
   - id: US-03
     implementation: >-
-      Verified locally through the reservation service and SQL lookup.
-      CAR-01 was confirmed and CAR-02 was recorded as rejected
-      for the same CHARGER-01 booking slot. A command-line
-      lookup is available, but no reservation dashboard exists.
+      C08 is partial. Reservation lookup and SQL results were observed locally: CAR-01 was confirmed and
+      CAR-02 rejected for the same CHARGER-01 slot. The first X08 attempt exposed a tuple-row indexing bug;
+      the fix was verified with a fresh-ID retry. The failed attempt remains in raw/trace storage. There is
+      no reservation dashboard; lookup is through the existing API/SQL path.
     evidence_refs:
       - backend-api/app/services/rules_service.py
       - database/init.sql
       - fixtures/scenario-cases.yml
   - id: US-04
     implementation: >-
-      Partially implemented. The telemetry model now accepts connected, locked, unlocked and disconnected
-      connector states, and the database can store those enum values. The supplied actuator simulator is
-      still the Lesson 11 boolean actuator model and does not yet demonstrate the EV connector lock,
-      session transition or physical-removal prevention behaviour.
+      C09 is partial. The simulated connector locked during active charging and unlocked on completion,
+      with separate state reports observed locally. The legacy actuator panel still displayed unknown
+      rather than the S05 connector state, and physical-removal prevention was not tested.
     evidence_refs:
       - ingestion/event_transformer.py
       - database/init.sql
@@ -56,25 +57,24 @@ requirements:
       - fixtures/scenario-cases.yml
   - id: US-05
     implementation: >-
-      Partially implemented. The baseline API/Gateway path correlates accepted commands with a
-      command_id and separately observed actuator status. The S05-specific command and state topic
-      transport and EV charger actuator are not fully integrated in this snapshot. Do not treat a
-      Gateway publication as proof that the device applied a command.
+      C22 passed locally. An authenticated command produced a separate EV state report correlated by
+      command ID. The API rejected an unauthenticated command with HTTP 401. An unsigned MQTT message
+      claiming role=operator was rejected by the Gateway and produced no state report. No public-broker
+      command/state exchange was verified.
     evidence_refs:
       - backend-api/app/data/actuator_mqtt.py
       - backend-api/app/services/actuator_service.py
+      - backend-api/app/routes/s05_command_routes.py
+      - configurations/s05_command_auth.py
       - gateway/gateway.py
       - devices/actuator.py
+      - devices/ev_charger.py
   - id: US-06
     implementation: >-
-      Verified through four local reliability investigations.
-      F-01 prevented duplicate storage. F-02 preserved raw
-      data during a processed write failure and accepted a
-      fresh event after recovery. F-03 rejected invalid numeric
-      telemetry without storing it. F-04 returned a safe
-      HTTP 503 during a database outage and recovered the
-      original reading after PostgreSQL restarted.
-      External MQTT verification remains pending.
+      Duplicate delivery was verified live: one raw row, one processed row, one database_inserted trace,
+      one database_duplicate trace and only one command/state report. Full local regression checks passed:
+      validation passed, pytest reported 122 passed and 9 skipped (52 subtests; one deprecation warning),
+      and project checks passed. F-01 through F-04 fault injections were not repeated during this live run.
     evidence_refs:
       - ingestion/subscriber.py
       - ingestion/worker.py
@@ -83,11 +83,8 @@ requirements:
       - README.md
   - id: US-07
     implementation: >-
-      Measured locally using the same operator and booking task.
-      The manual lookup took 7.56 seconds and the prototype
-      lookup took 3.16 seconds, a difference of -4.40 seconds.
-      Both identified the correct confirmed and rejected requests.
-      Only one trial per method was performed.
+      The previously recorded single-trial comparison reports 7.56 seconds manual and 3.16 seconds
+      prototype lookup (-4.40 seconds). It was not repeated during the current live integration run.
     evidence_refs:
       - backend-api/app/services/rules_service.py
       - fixtures/scenario-cases.yml
@@ -96,8 +93,9 @@ baseline_differences: >-
   Lesson 11 supplies generic smart-home sensors, generic boolean actuators, MQTT routing, telemetry
   ingestion, PostgreSQL, API access and a browser dashboard. S05 adds EV metric identifiers, typed
   battery/power/temperature/connector readings, run-scoped external MQTT telemetry, text event IDs,
-  reservation storage/rule helper code and EV dashboard cards. The supplied snapshot still has
-  incomplete EV actuator command/state integration and no exposed reservation lookup route.
+  reservation storage and lookup, post-insert rule dispatch, EV simulated effects, signed command/state
+  transport and EV dashboard cards. Local transport/effects were verified, but the public broker was
+  unreachable during the live run. The dashboard still has the C02-C09 limitations described above.
 startup_refs:
   - README.md
   - compose.yaml
@@ -115,10 +113,10 @@ responsible_data_handling: >-
   (https://www.dss.go.th/images/contentweb/dss_privacy_policy.html) and the Ministry of Digital Economy
   and Society translation of the PDPA (https://mdes.go.th/law/detail/3577-Personal-Data-Protection-Act-B-E--2562--2019).
 limitations: >-
-  This is a simulated teaching prototype, not a production
-  charger controller. All four reliability investigations
-  were demonstrated locally. External MQTT connectivity
-  could not be established. EV command/state integration
-  remains incomplete. Reservation lookup is command-line
-  only. The C30 comparison used one trial per method.
-  Annual savings and payback cannot be established.
+  This is a simulated teaching prototype, not a production charger controller. C01 and C22 passed
+  locally; C02-C09 remain partial because the dashboard does not display fixture-level IDs/values,
+  historical rule outcomes or S05 connector state consistently. C08's failed first attempt remains in
+  raw/trace storage after its fresh-ID retry passed. External MQTT DNS resolution failed, and a clean
+  Docker build could not be verified because Docker Hub DNS resolution failed. The local services were
+  rebuilt from cached bases. F-01-F-04 fault injections were not repeated in this live run. C30 used one
+  trial per method; annual savings and payback remain unknown.

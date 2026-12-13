@@ -2,6 +2,7 @@ import json
 import logging
 import os
 from queue import Full
+from datetime import datetime
 from uuid import UUID
 
 import paho.mqtt.client as mqtt
@@ -11,6 +12,78 @@ from message_trace import MessageTrace
 S05_RUN_ID = os.getenv("S05_RUN_ID", os.getenv("PUBLIC_MQTT_RUN_ID", "group08-run1"))
 S05_TELEMETRY_PREFIX = f"128-354/s05/{S05_RUN_ID}/telemetry/"
 S05_TELEMETRY_FILTER = f"{S05_TELEMETRY_PREFIX}+"
+
+SCENARIO_STATUS_VALUES = {
+    "battery_rule": "charging switch off",
+    "power_rule": "controller limits to 7 kW",
+    "temperature_rule": "fan on",
+    "reservation_status": "first confirmed reservation wins; second rejected",
+    "session_status": "connector locked when active and unlocked after completion",
+}
+
+
+def normalize_s05_payload(raw, topic_device):
+    """Translate documented fixture variants to the canonical telemetry shape."""
+    if not isinstance(raw, dict):
+        raise ValueError("Expected a JSON object")
+    if raw.get("device_id") not in (None, topic_device):
+        raise ValueError("Topic device_id does not match payload")
+
+    normalized = dict(raw)
+    normalized.setdefault("device_id", topic_device)
+    normalized.setdefault("type", "telemetry")
+
+    metric = raw.get("sensor_field")
+    if metric is None:
+        metric = raw.get("metric")
+    reservation_fields = {"first_car", "second_car", "charger_id", "slot_utc"}
+    if reservation_fields.intersection(raw.keys()) and (
+            metric is not None or not reservation_fields <= raw.keys()):
+        raise ValueError("Reservation fields are valid only in the reservation fixture")
+    if metric is None:
+        for field, candidate, result in (
+            ("battery_pct", "battery_charge", "battery_rule"),
+            ("power_kw", "charging_power", "power_rule"),
+            ("temperature_deg_c", "charger_temperature", "temperature_rule"),
+        ):
+            if field in raw:
+                metric = "scenario_status"
+                normalized["rule_metric"] = candidate
+                normalized["rule_value"] = raw[field]
+                normalized["value"] = SCENARIO_STATUS_VALUES[result]
+                normalized["unit"] = "status"
+                break
+
+    if metric is None and reservation_fields <= raw.keys():
+        if (raw.get("charger_id") != "CHARGER-01"
+                or raw.get("first_car") not in ("CAR-01", "CAR-02")
+                or raw.get("second_car") not in ("CAR-01", "CAR-02")
+                or raw.get("first_car") == raw.get("second_car")):
+            raise ValueError("Invalid reservation fixture")
+        try:
+            slot_time = raw["slot_utc"]
+            parsed_slot = datetime.fromisoformat(slot_time.replace("Z", "+00:00"))
+            if parsed_slot.tzinfo is None:
+                raise ValueError("slot_utc must include a timezone")
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Invalid reservation slot") from exc
+        metric = "scenario_status"
+        normalized["value"] = SCENARIO_STATUS_VALUES["reservation_status"]
+        normalized["unit"] = "status"
+    elif metric is None and raw.get("session") == "active_then_complete":
+        metric = "scenario_status"
+        normalized["value"] = SCENARIO_STATUS_VALUES["session_status"]
+        normalized["unit"] = "status"
+
+    normalized["metric"] = metric
+    if "unit" not in normalized and metric is not None:
+        normalized["unit"] = {
+            "battery_charge": "%",
+            "charging_power": "kW",
+            "charger_temperature": "deg C",
+            "connector_status": "enum",
+        }.get(metric, "status" if metric == "scenario_status" else None)
+    return normalized
 
 
 class Subscriber:
@@ -53,13 +126,15 @@ class Subscriber:
             topic_device = message.topic[len(self.s05_prefix):]
             if not topic_device or "/" in topic_device:
                 raw = None
-            elif raw.get("device_id") not in (None, topic_device):
-                raw = None
             else:
-                raw = dict(raw)
-                raw.setdefault("device_id", topic_device)
-                raw.setdefault("type", "telemetry")
-                raw.setdefault("metric", raw.get("sensor_field"))
+                try:
+                    raw = normalize_s05_payload(raw, topic_device)
+                except ValueError:
+                    raw = None
+            if raw is None:
+                pass
+            elif raw.get("device_id") != topic_device:
+                raw = None
         if isinstance(raw, dict) and raw.get("type") in ("status", "status_snapshot", "command_sent", "error"):
             return
         event_id, trace_id = None, None

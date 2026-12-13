@@ -19,6 +19,7 @@ from app.routes.actuator_routes import ActuatorRoutes
 from app.data.personal_access_repository import PersonalAccessRepository
 from app.services.personal_access_service import PersonalAccessService
 from app.routes.personal_access_routes import PersonalAccessRoutes, ProtectedAccessBoundary, protected_path
+from app.routes.s05_command_routes import S05CommandRoutes
 
 
 class Application:
@@ -44,6 +45,7 @@ class Application:
         self.app.include_router(RegistrationRoutes(self.registration_service).router)
         self.app.include_router(ActuatorRoutes(self.actuator_service).router)
         self.app.include_router(PersonalAccessRoutes(self.personal_service).router)
+        self.app.include_router(S05CommandRoutes(self.actuator_service.transport).router)
         self.app.add_middleware(ProtectedAccessBoundary, service=self.personal_service)
         self.app.openapi = self.openapi
         # Register instance methods as exception handlers at the composition root.

@@ -16,6 +16,7 @@ services:
       PUBLIC_MQTT_PORT: "1883"
       BACKEND_API_URL: http://backend:8000
       S05_RUN_ID: ${S05_RUN_ID:-group08-run1}
+      S05_COMMAND_SECRET: ${S05_COMMAND_SECRET:-}
     depends_on:
       backend:
         condition: service_healthy
@@ -69,6 +70,7 @@ services:
       MQTT_PORT: "1883"
       BACKEND_API_URL: http://backend:8000
       ENVIRONMENT_URL: http://environment:8081
+      S05_RUN_ID: ${S05_RUN_ID:-group08-run1}
     depends_on:
       gateway:
         condition: service_healthy
@@ -79,7 +81,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: telemetry
-      POSTGRES_PASSWORD: telemetry
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the process environment}
       POSTGRES_DB: telemetry
     volumes:
       - postgres_data:/var/lib/postgresql
@@ -92,13 +94,16 @@ services:
       timeout: 3s
       retries: 10
   ingestion:
-    build: ./ingestion
+    build:
+      context: .
+      dockerfile: ingestion/Dockerfile
     restart: unless-stopped
     environment:
       MQTT_HOST: public-broker
       MQTT_PORT: "1883"
-      DATABASE_URL: postgresql://telemetry:telemetry@postgres:5432/telemetry
+      DATABASE_URL: postgresql://telemetry:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the process environment}@postgres:5432/telemetry
       S05_RUN_ID: ${S05_RUN_ID:-group08-run1}
+      S05_COMMAND_SECRET: ${S05_COMMAND_SECRET:-}
     depends_on:
       public-broker:
         condition: service_healthy
@@ -110,10 +115,12 @@ services:
       dockerfile: backend-api/Dockerfile
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://telemetry:telemetry@postgres:5432/telemetry
+      DATABASE_URL: postgresql://telemetry:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the process environment}@postgres:5432/telemetry
       PUBLIC_MQTT_HOST: public-broker
       PUBLIC_MQTT_PORT: "1883"
       S05_RUN_ID: ${S05_RUN_ID:-group08-run1}
+      S05_COMMAND_SECRET: ${S05_COMMAND_SECRET:-}
+      S05_OPERATOR_TOKEN: ${S05_OPERATOR_TOKEN:-}
     ports:
       - "127.0.0.1:${LESSON11_API_PORT:-18000}:8000"
     depends_on:

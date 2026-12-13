@@ -60,28 +60,37 @@ def make_handler(environment: Environment):
             return json.loads(self.rfile.read(length))
 
         def do_POST(self) -> None:
-            """Accept the Application's room layout at POST /sites."""
-
-            if self.path != "/sites":
-                self._json(404, {"error": "Use POST /sites"})
+            """Accept layout setup or an applied EV command."""
+            if self.path == "/sites":
+                try:
+                    body = self._body()
+                    if not isinstance(body, dict) or set(body) != {"rooms"}:
+                        raise ValueError("Expected rooms")
+                    environment.set_disposition(body["rooms"])
+                except (ValueError, json.JSONDecodeError) as exc:
+                    self._json(400, {"error": str(exc)})
+                    return
+                self._json(200, {"result": "disposition_set"})
                 return
 
+            if self.path != "/ev/commands":
+                self._json(404, {"error": "Use POST /sites or /ev/commands"})
+                return
             try:
                 body = self._body()
-
-                # Require one rooms field so a typo cannot silently change
-                # which devices belong to which room.
-                if not isinstance(body, dict) or set(body) != {"rooms"}:
-                    raise ValueError("Expected rooms")
-
-                environment.set_disposition(body["rooms"])
-
+                if (not isinstance(body, dict)
+                        or set(body) not in ({"command", "value"},
+                                             {"command", "value", "trigger_metric", "trigger_value"})):
+                    raise ValueError("Expected command and value")
+                result = environment.apply_ev_command(
+                    body["command"], body["value"],
+                    trigger_metric=body.get("trigger_metric"),
+                    trigger_value=body.get("trigger_value"),
+                )
             except (ValueError, json.JSONDecodeError) as exc:
-                # 400 means the request data was invalid; no layout is saved.
                 self._json(400, {"error": str(exc)})
                 return
-
-            self._json(200, {"result": "disposition_set"})
+            self._json(200, {"result": "ev_command_applied", **result})
 
         def do_PUT(self) -> None:
             """Accept one actuator's applied power state from its worker."""

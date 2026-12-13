@@ -40,6 +40,40 @@ class Database:
         with self.pool.connection() as conn:
             result = conn.execute(f"INSERT INTO telemetry_events ({columns}) VALUES ({placeholders}) ON CONFLICT (event_id) DO NOTHING", values)
             inserted = result.rowcount == 1
+            reservation = event.raw_event
+            reservation_fields = {"first_car", "second_car", "charger_id", "slot_utc"}
+            if (inserted and event.metric == "scenario_status"
+                    and reservation_fields <= reservation.keys()):
+                charger_id = reservation["charger_id"]
+                slot_time = reservation["slot_utc"]
+                first_car, second_car = reservation["first_car"], reservation["second_car"]
+                conn.execute(
+                    """
+                    INSERT INTO reservations (charger_id, car_id, slot_time, status)
+                    VALUES (%s, %s, %s, 'confirmed')
+                    ON CONFLICT (charger_id, slot_time) WHERE status = 'confirmed' DO NOTHING
+                    """,
+                    (charger_id, first_car, slot_time),
+                )
+                winner = conn.execute(
+                    "SELECT car_id FROM reservations WHERE charger_id = %s AND slot_time = %s AND status = 'confirmed'",
+                    (charger_id, slot_time),
+                ).fetchone()[0]
+                for car_id in (first_car, second_car):
+                    if car_id != winner:
+                        conn.execute(
+                            "INSERT INTO reservations (charger_id, car_id, slot_time, status) VALUES (%s, %s, %s, 'rejected')",
+                            (charger_id, car_id, slot_time),
+                        )
+                status = (
+                    "first confirmed reservation wins; second rejected"
+                    if winner == first_car else
+                    "existing reservation wins; requested cars rejected"
+                )
+                conn.execute(
+                    "UPDATE telemetry_events SET text_value = %s WHERE event_id = %s",
+                    (status, str(event.event_id)),
+                )
         return inserted
 
     def save_raw_event(self, raw: dict) -> None:

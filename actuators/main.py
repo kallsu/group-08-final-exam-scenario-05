@@ -1,4 +1,4 @@
-﻿"""Run six actuator clients with one read-only registration lease."""
+﻿"""Run the smart-home and EV actuators with one read-only registration lease."""
 
 import logging
 import signal
@@ -7,13 +7,15 @@ from threading import Event
 from configurations import logging_configuration  # noqa: F401
 from devices.air_conditioner import AirConditioner
 from devices.fan import Fan
+from devices.ev_charger import EVCharger
 from registration_client import RegistrationClient
 from actuators.environment_delivery import EnvironmentDelivery
 
 
 def create_actuators(registration):
     return ([AirConditioner(f"ac{i}", registration=registration) for i in range(1, 5)]
-            + [Fan(f"f{i}", registration=registration) for i in range(1, 3)])
+            + [Fan(f"f{i}", registration=registration) for i in range(1, 3)]
+            + [EVCharger(registration=registration)])
 
 
 def main():
@@ -27,6 +29,8 @@ def main():
         for actuator in actuators:
             actuator.start()
             started.append(actuator)
+            if isinstance(actuator, EVCharger):
+                continue
             delivery = EnvironmentDelivery(actuator)
             deliveries.append(delivery)
             delivery.start()

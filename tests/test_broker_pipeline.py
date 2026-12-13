@@ -13,6 +13,8 @@ from uuid import UUID
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ingestion"))
 
 from gateway.gateway import Gateway
+from configurations.constants import S05_NAMESPACE, S05_RUN_ID, s05_command_topic
+from configurations.s05_command_auth import sign_s05_command
 from event_transformer import EventTransformer
 from subscriber import Subscriber
 from worker import Worker
@@ -58,7 +60,9 @@ class BrokerPipelineTests(unittest.TestCase):
         self.addCleanup(self.factory.stop)
         with patch.dict(os.environ, {}, clear=True):
             registration = Mock()
-            registration.admits.side_effect = lambda device_id: device_id in {"t1", "sm1", "ac1", "CAR-01"}
+            registration.admits.side_effect = lambda device_id: device_id in {
+                "t1", "sm1", "ac1", "CAR-01", "CHARGER-01"
+            }
             self.gateway = Gateway("gw", registration=registration)
         self.private = self.gateway.private_mqtt.client
         self.public = self.gateway.public_mqtt.client
@@ -81,7 +85,11 @@ class BrokerPipelineTests(unittest.TestCase):
     "battery_charge", "charging_power", "charger_temperature", "connector_status",
     "status",
 )})
-        self.public.subscribe.assert_called_once_with("my-house/gw/in", qos=1)
+        self.assertEqual(
+            self.public.subscribe.call_args_list,
+            [unittest.mock.call("my-house/gw/in", qos=1),
+             unittest.mock.call(f"{S05_NAMESPACE}/command/+", qos=1)],
+        )
         self.gateway.start()
         self.gateway.stop()
         for _, _, mqtt in self.connections:
@@ -201,6 +209,54 @@ class BrokerPipelineTests(unittest.TestCase):
         self.assertEqual(str(event.numeric_value), "80")
         self.assertEqual(event.unit, "%")
         self.assertEqual(event.observed_at.isoformat(), "2026-11-25T12:01:00+00:00")
+
+    def test_s05_public_role_claim_is_not_authorization_and_signed_command_reports_state(self):
+        topic = s05_command_topic("CHARGER-01")
+        role_only = {
+            "event_id": "s05-command-01", "run_id": "synthetic-run-01",
+            "device_id": "CHARGER-01", "command": "stop_charging",
+            "value": True, "role": "operator",
+        }
+        self.gateway._on_public_message(self.public, message(topic, role_only))
+        self.private.publish.assert_not_called()
+
+        with patch.dict(os.environ, {"S05_COMMAND_SECRET": "test-command-key"}):
+            command_id = "00000000-0000-4000-8000-000000000022"
+            signed = sign_s05_command({
+                "event_id": command_id, "command_id": command_id,
+                "run_id": S05_RUN_ID, "device_id": "CHARGER-01",
+                "command": "stop_charging", "value": True,
+            })
+            tampered = {**signed, "value": False}
+            self.gateway._on_public_message(self.public, message(topic, tampered))
+            self.gateway._on_public_message(self.public, message(topic, signed))
+            self.gateway._on_public_message(self.public, message(topic, signed))
+        self.private.publish.assert_called_once_with(
+            "my-house/gw/CHARGER-01/command",
+            json.dumps({"command": "stop_charging", "value": True, "command_id": command_id,
+                        "source_event_id": command_id}),
+            qos=1,
+        )
+
+        self.public.publish.reset_mock()
+        report = {
+            "type": "ev_state", "device_id": "CHARGER-01",
+            "command_id": command_id, "source_event_id": "s05-trace-01",
+            "command": "stop_charging", "reported_state": "off",
+            "states": {"charging": False, "charging_switch": "off"},
+            "effect": {"battery_charge": 80, "connector_removable": True},
+        }
+        self.gateway._on_private_message(
+            self.private, message("my-house/gw/CHARGER-01/status", report)
+        )
+        self.assertEqual(self.public.publish.call_args.args[0],
+                         f"{S05_NAMESPACE}/state/CHARGER-01")
+        state = json.loads(self.public.publish.call_args.args[1])
+        self.assertEqual(state["event_id"], "s05-trace-01")
+        self.assertEqual(state["command_id"], command_id)
+        self.assertEqual(state["source_event_id"], "s05-trace-01")
+        self.assertEqual(state["reported_state"], "off")
+        self.assertEqual(state["effect"]["battery_charge"], 80)
 
     def test_non_uuid_ids_are_still_rejected_on_lesson11_baseline_topic(self):
         queue, store, transformer = Queue(), MemoryStore(), EventTransformer()

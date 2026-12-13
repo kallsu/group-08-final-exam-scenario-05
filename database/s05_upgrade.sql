@@ -13,6 +13,17 @@ ALTER TABLE IF EXISTS telemetry_events
     DROP CONSTRAINT IF EXISTS telemetry_events_check;
 ALTER TABLE IF EXISTS telemetry_events
     DROP CONSTRAINT IF EXISTS telemetry_events_s05_value_check;
+ALTER TABLE IF EXISTS telemetry_events
+    DROP CONSTRAINT IF EXISTS telemetry_events_metric_check;
+
+ALTER TABLE IF EXISTS telemetry_events
+    ADD CONSTRAINT telemetry_events_metric_check CHECK (
+        metric IN (
+            'temperature', 'pm25', 'smoke', 'leak', 'battery_charge',
+            'charging_power', 'charger_temperature', 'connector_status',
+            'scenario_status'
+        )
+    );
 
 ALTER TABLE IF EXISTS telemetry_events
     ADD CONSTRAINT telemetry_events_s05_value_check CHECK (
@@ -35,5 +46,19 @@ ALTER TABLE IF EXISTS telemetry_events
             AND numeric_value IS NULL
             AND boolean_value IS NULL
             AND text_value IN ('connected', 'locked', 'unlocked', 'disconnected')
+        )
+        OR
+        (
+            metric = 'scenario_status'
+            AND numeric_value IS NULL
+            AND boolean_value IS NULL
+            AND text_value IN (
+                'charging switch off',
+                'controller limits to 7 kW',
+                'fan on',
+                'first confirmed reservation wins; second rejected',
+                'existing reservation wins; requested cars rejected',
+                'connector locked when active and unlocked after completion'
+            )
         )
     );

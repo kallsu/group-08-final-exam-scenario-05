@@ -7,6 +7,7 @@ Docker-dependent checks skip explicitly when Docker access is unavailable.
 import json
 import os
 from pathlib import Path
+import secrets
 import subprocess
 import unittest
 from urllib.request import urlopen
@@ -17,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 class StackContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if not os.getenv("POSTGRES_PASSWORD"):
+            os.environ["POSTGRES_PASSWORD"] = secrets.token_hex(32)
         cls.compose = ["docker", "compose", "-f", str(ROOT / "compose.yaml")]
         if os.getenv("STACK_TEST_RUNTIME") == "1":
             cls.compose = ["docker", "compose"]
@@ -53,6 +56,9 @@ class StackContractTests(unittest.TestCase):
         backend = self.services["backend"]
         self.assertEqual(Path(backend["build"]["context"]).resolve(), ROOT)
         self.assertEqual(backend["build"]["dockerfile"], "backend-api/Dockerfile")
+        ingestion = self.services["ingestion"]
+        self.assertEqual(Path(ingestion["build"]["context"]).resolve(), ROOT)
+        self.assertEqual(ingestion["build"]["dockerfile"], "ingestion/Dockerfile")
         self.assertEqual(backend["environment"]["PUBLIC_MQTT_HOST"], "public-broker")
         for name in ("sensors", "actuators"):
             self.assertEqual(self.services[name]["environment"]["MQTT_HOST"], "gateway")
@@ -72,6 +78,16 @@ class StackContractTests(unittest.TestCase):
         self.assertNotIn("lesson10", json.dumps(self.config))
         self.assertNotIn("lesson-10", json.dumps(self.config))
 
+    def test_database_services_share_the_process_password(self):
+        password = os.environ["POSTGRES_PASSWORD"]
+        self.assertTrue(password)
+        self.assertTrue(self.services["postgres"]["environment"]["POSTGRES_PASSWORD"] == password,
+                        "PostgreSQL password must come from the process environment")
+        for name in ("backend", "ingestion"):
+            url = self.services[name]["environment"]["DATABASE_URL"]
+            self.assertTrue(f":{password}@" in url,
+                            f"{name} must use the same PostgreSQL password")
+
     def test_protected_sql_and_safe_server_logging_are_packaged(self):
         dockerfile = (ROOT / "backend-api/Dockerfile").read_text()
         self.assertIn("COPY database/personal_access.sql ./database/personal_access.sql", dockerfile)
@@ -87,7 +103,8 @@ class StackContractTests(unittest.TestCase):
             "gateway": "import gateway.main,registration_client,configurations.room_layout,mqtt_connection",
             "environment": "import environment.main,configurations.room_layout",
             "sensors": "import sensors.main,configurations.device_registry",
-            "actuators": "import actuators.main,actuators.environment_delivery,registration_client,configurations.room_layout",
+            "actuators": "import actuators.main,actuators.environment_delivery,devices.ev_charger,registration_client,configurations.room_layout",
+            "ingestion": "import ingestion_application,worker,configurations.s05_rules,configurations.s05_command_auth",
         }
         for service, script in scripts.items():
             with self.subTest(service=service):

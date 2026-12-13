@@ -3,7 +3,8 @@ import json
 import logging
 import os
 import paho.mqtt.client as mqtt
-from configurations.constants import APPLICATION_IN, APPLICATION_OUT, S05_RUN_ID
+from configurations.constants import APPLICATION_IN, APPLICATION_OUT, S05_RUN_ID, s05_command_topic
+from configurations.s05_command_auth import sign_s05_command
 from mqtt_connection import MqttConnection
 
 
@@ -53,4 +54,19 @@ class ActuatorMqtt:
             result.wait_for_publish(timeout=timeout)
             return result.is_published()
         except (RuntimeError, ValueError, OSError):
+            return False
+
+    def publish_s05_command(self, payload, timeout=2):
+        if not self.connected:
+            return False
+        try:
+            signed = sign_s05_command(payload)
+            result = self.connection.client.publish(
+                s05_command_topic(payload["device_id"]), json.dumps(signed), qos=1, retain=False
+            )
+            if result.rc != mqtt.MQTT_ERR_SUCCESS:
+                return False
+            result.wait_for_publish(timeout=timeout)
+            return result.is_published()
+        except (RuntimeError, ValueError, OSError, KeyError, TypeError):
             return False

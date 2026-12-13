@@ -19,7 +19,9 @@ import psycopg
 from psycopg import sql
 from fastapi.testclient import TestClient
 from app.application import Application
+from app.data.personal_access_repository import PersonalAccessRepository
 from app.data.registration_repository import RegistrationRepository
+from app.data.telemetry_repository import TelemetryRepository
 from app.entities.registration import RegistrationError, snapshot
 from app.services.registration_service import RegistrationService
 from configurations.device_registry import DEVICE_REGISTRY
@@ -205,6 +207,16 @@ class RegistrationTests(unittest.TestCase):
             with self.assertRaises(psycopg.OperationalError):
                 repository.ensure_schema()
             self.assertIs(context.__exit__.call_args.args[0], psycopg.OperationalError)
+
+    def test_database_repositories_fail_without_database_url(self):
+        with patch.dict(os.environ, {"DATABASE_URL": ""}):
+            for repository in (TelemetryRepository(), RegistrationRepository()):
+                with self.subTest(repository=type(repository).__name__):
+                    with self.assertRaisesRegex(RuntimeError, "^DATABASE_URL is required$"):
+                        repository._connection()
+            with self.assertRaisesRegex(RuntimeError, "^DATABASE_URL is required$"):
+                with PersonalAccessRepository()._connection():
+                    self.fail("A connection must not be opened without DATABASE_URL")
 
 
 @unittest.skipUnless(os.getenv("REGISTRATION_TEST_DATABASE_URL"), "requires isolated PostgreSQL test URL")

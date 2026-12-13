@@ -3,15 +3,16 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 import psycopg
+from app.data.database_config import require_database_url
 from psycopg.rows import dict_row
 
 
 class RegistrationRepository:
     def __init__(self, url=None):
-        self.url = url or os.getenv("DATABASE_URL", "postgresql://postgres:postgres@postgres:5432/postgres")
+        self.url = url or os.getenv("DATABASE_URL")
 
     def _connection(self):
-        return psycopg.connect(self.url, row_factory=dict_row, connect_timeout=5)
+        return psycopg.connect(require_database_url(self.url), row_factory=dict_row, connect_timeout=5)
 
     def ensure_schema(self):
         # Source checkout and packaged backend both carry the same SQL file.
