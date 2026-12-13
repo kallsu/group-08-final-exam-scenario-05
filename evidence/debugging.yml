@@ -14,7 +14,6 @@ cases:
       Passed locally. Both deliveries were processed without
       creating duplicate stored records.
     evidence_refs:
-      - docs/screenshots/F01-local-duplicate.png
       - fixtures/scenario-cases.yml
       - ingestion/database.py
       - ingestion/worker.py
@@ -37,8 +36,6 @@ cases:
       of 80%. The original failed event remained unprocessed.
       No automatic replay was observed.
     evidence_refs:
-      - docs/screenshots/F02-local-write-failure.png
-      - docs/screenshots/F02-local-recovery.png
       - fixtures/scenario-cases.yml
       - ingestion/database.py
       - ingestion/worker.py
@@ -60,7 +57,6 @@ cases:
       Passed locally. Invalid telemetry was rejected without
       creating raw or processed records.
     evidence_refs:
-      - docs/screenshots/F03-local-invalid-telemetry.png
       - fixtures/scenario-cases.yml
       - ingestion/event_transformer.py
       - ingestion/subscriber.py
@@ -86,10 +82,6 @@ cases:
       The same API request returned HTTP 200 and the original
       s05-failure-04 reading of 80% without republishing.
     evidence_refs:
-      - docs/screenshots/F04-local-before.png
-      - docs/screenshots/F04-local-api-outage.png
-      - docs/screenshots/F04-local-browser-outage.png
-      - docs/screenshots/F04-local-recovery.png
       - fixtures/scenario-cases.yml
       - backend-api/app/routes/telemetry_routes.py
       - backend-api/app/data/telemetry_repository.py
