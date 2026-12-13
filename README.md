@@ -213,7 +213,9 @@ This command is scoped to the unique `S05_PROJECT`; never use `down --volumes` a
 
 Use the same operator, task presentation and stopwatch rules for both runs. Present: “CAR-01 and CAR-02 request CHARGER-01 for 10:00 UTC. CAR-01 confirms first. Which reservation is confirmed and which is rejected?” Start timing when the task is shown and stop when the operator gives both correct results. Record manual seconds, prototype seconds and `prototype - manual`. A negative difference means the prototype was faster; a positive difference means it was slower.
 
-The supplied snapshot contains a `reserve_charger()` helper but does not expose a reservation lookup route or dashboard flow. Therefore a valid prototype lookup and stopwatch result remain pending until that feature is available. Keep both timings and their difference `null` until measured. Keep annual savings, annual net benefit and payback `null` unless task frequency and cost inputs have defensible sources.
+The prototype supports reservation conflict handling and
+filtered SQL lookup. The measured C30 results are recorded
+below. Annual savings and payback remain unknown.
 
 ### Release checks
 
@@ -249,9 +251,17 @@ The manual booking log and prototype lookup identified
 CAR-01 as confirmed and CAR-02 as rejected for CHARGER-01
 at 10:00 UTC.
 
-Run the local prototype lookup:
+Run the local prototype lookup from the source repository:
 
     powershell -ExecutionPolicy Bypass -File tools/reservation-lookup.ps1
+
+Alternatively, from the submission ZIP, run the following
+against the running stack:
+
+    docker compose exec -T postgres psql -U telemetry -d telemetry -c "SELECT charger_id, car_id, slot_time, status FROM reservations WHERE charger_id='CHARGER-01' AND slot_time='2026-11-25T10:00:00Z' ORDER BY reservation_id;"
+
+The reservation records must be seeded before performing
+the lookup.
 
 Results:
 
