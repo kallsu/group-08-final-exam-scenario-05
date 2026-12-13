@@ -1,4 +1,4 @@
-architecture: >-
+﻿architecture: >-
   The Lesson 11 baseline has simulated devices publish to a private MQTT broker. The Gateway validates
   device messages and relays application events. Ingestion validates telemetry, records trace stages,
   queues accepted readings, stores raw JSON and writes typed telemetry to PostgreSQL. FastAPI reads
@@ -17,6 +17,8 @@ requirements:
       charge of 80%. External MQTT acceptance and a second
       clean end-to-end run remain pending.
     evidence_refs:
+      - evidence/screenshots/C20-local-mqtt-sql.png
+      - evidence/screenshots/C20-local-mobile.png
       - ingestion/subscriber.py
       - ingestion/event_transformer.py
       - ingestion/database.py
