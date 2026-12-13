@@ -1,0 +1,17 @@
+student_id: "6704860016"
+reflections:
+  - topic: "Contribution"
+    reflection: "As W3 and F-03 owner (htetainzali-JK), I updated database/init.sql to support EV metrics plus raw_events and reservations tables, added optional text_value to ingestion/telemetry_event.py, extended ingestion/event_transformer.py for numeric and enum validation, and created backend-api/app/services/rules_service.py for the 80% target stop, 7 kW limit, >40 C cooling, and first-confirmed reservation conflict rules."
+    evidence_refs:
+      - "database/init.sql"
+      - "ingestion/telemetry_event.py"
+      - "ingestion/event_transformer.py"
+      - "backend-api/app/services/rules_service.py"
+  - topic: "AI verification"
+    reflection: "I verified the schema and validation logic directly in Docker by publishing invalid payload 44444444-4444-4444-8444-444444444444 (value: 'bad-number') and confirming ingestion rejected it with ValueError while both raw_events and telemetry_events stored 0 rows."
+    evidence_refs:
+      - "ingestion/event_transformer.py"
+      - "database/init.sql"
+ai_entry_ids:
+  - "AI-01"
+integrity_confirmation: true
