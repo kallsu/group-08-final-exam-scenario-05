@@ -8,6 +8,7 @@ import os
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 import re
+import secrets
 import subprocess
 import sys
 import time
@@ -312,6 +313,8 @@ def main():
             result = subprocess.run([sys.executable, "-m", "pip", "install", *flags], cwd=ROOT)
             sys.exit(result.returncode)
         group = validate(ROOT)
+        if args.mode in ("check", "runtime") and not os.getenv("POSTGRES_PASSWORD"):
+            os.environ["POSTGRES_PASSWORD"] = secrets.token_hex(32)
         if args.mode == "check":
             for result in run_tests(group)["runs"]:
                 insist(result)

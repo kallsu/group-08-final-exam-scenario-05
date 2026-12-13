@@ -8,7 +8,8 @@ from fastapi import APIRouter, HTTPException, Query
 # Update metric Literal in history() and latest():
 METRIC_TYPE = Literal[
     "temperature", "pm25", "smoke", "leak",
-    "battery_charge", "charging_power", "charger_temperature", "connector_status"
+    "battery_charge", "charging_power", "charger_temperature", "connector_status",
+    "scenario_status"
 ]
 
 class TelemetryRoutes:

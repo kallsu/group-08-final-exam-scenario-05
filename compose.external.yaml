@@ -5,13 +5,17 @@ services:
       PUBLIC_MQTT_HOST: test.mosquitto.org
       PUBLIC_MQTT_RUN_ID: ${IOT_RUN_ID:?Set a unique synthetic IOT_RUN_ID}
       S05_RUN_ID: ${S05_RUN_ID:?Set a unique synthetic S05_RUN_ID}
+      S05_COMMAND_SECRET: ${S05_COMMAND_SECRET:-}
   ingestion:
     environment:
       MQTT_HOST: test.mosquitto.org
       PUBLIC_MQTT_RUN_ID: ${IOT_RUN_ID:?Set a unique synthetic IOT_RUN_ID}
       S05_RUN_ID: ${S05_RUN_ID:?Set a unique synthetic S05_RUN_ID}
+      S05_COMMAND_SECRET: ${S05_COMMAND_SECRET:-}
   backend:
     environment:
       PUBLIC_MQTT_HOST: test.mosquitto.org
       PUBLIC_MQTT_RUN_ID: ${IOT_RUN_ID:?Set a unique synthetic IOT_RUN_ID}
       S05_RUN_ID: ${S05_RUN_ID:?Set a unique synthetic S05_RUN_ID}
+      S05_COMMAND_SECRET: ${S05_COMMAND_SECRET:-}
+      S05_OPERATOR_TOKEN: ${S05_OPERATOR_TOKEN:-}

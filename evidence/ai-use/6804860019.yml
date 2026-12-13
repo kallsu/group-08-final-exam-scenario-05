@@ -49,3 +49,56 @@ entries:
       External MQTT connectivity was unsuccessful.
       No stopwatch measurements or teammate contributions
       were invented.
+  - id: AI-W6-02
+    date_utc: "2026-12-13T13:37:04Z"
+    task_ref: "S05 EV implementation, live integration verification and submission preparation"
+    tool: GitHub Copilot using Copilot SDK in VS Code
+    model: Not exposed in the session metadata
+    purpose: >-
+      Implement and debug the requested EV simulation, telemetry rule dispatch, scoped MQTT command/state
+      handling and authorization; run local integration/regression checks; and align submission
+      documentation with observed results.
+    prompt_excerpt: >-
+      Implement the missing S05 EV behavior while preserving smart-home functionality and security; then
+      verify it using the local broker and supplied synthetic cases, preserve the database volume, and
+      report actual outcomes and limitations.
+    response_excerpt: >-
+      Implemented EV sensors and charger effects, dispatched automatic rules only after a unique successful
+      insert, added signed S05 command/state transport and operator-token checks, and fixed a psycopg tuple
+      row access bug discovered by the reservation test. Local verification passed for C01 and C22;
+      C02-C09 remained partial due to dashboard presentation limits.
+    decision: adapted
+    reason: >-
+      The code and suggested checks were reviewed against SCENARIO.md and the supplied fixtures. Runtime
+      claims were limited to observed local results; external MQTT and clean Docker builds were not claimed
+      as successful.
+    output_used: >-
+      Used the EV implementation and focused tests, the reservation-row fix, and updates to README.md,
+      evidence/group-answer.yml and this AI-use record. No fixture or other member's reflection was changed.
+    verification_method: >-
+      Ran the local Compose project with its local broker and retained database volume; checked migration,
+      registration, raw and processed SQL, rule effects, duplicate handling, authorization, command/state
+      correlation, API/frontend reachability and reservation lookup. Ran python tools/validate.py,
+      python -m pytest -q and python tools/project.py check.
+    verification_result: >-
+      Live results: C01 and C22 passed locally; C02-C09 were partial. API and frontend returned HTTP 200.
+      An unauthorized API command returned 401; an unsigned MQTT role claim was rejected. Duplicate
+      telemetry resulted in one raw row, one processed row and one rule execution. External broker DNS
+      resolution and Docker Hub DNS resolution failed, so external MQTT and a clean Docker build remain
+      unverified. Local regression results: validation passed; pytest reported 122 passed, 9 skipped and
+      52 subtests passed with one deprecation warning; project checks passed.
+    evidence_refs:
+      - README.md
+      - evidence/group-answer.yml
+      - SCENARIO.md
+      - fixtures/scenario-cases.yml
+      - tests/test_s05_ev.py
+      - ingestion/database.py
+      - tools/validate.py
+      - tools/project.py
+    limitations: >-
+      The public broker could not be reached because DNS resolution failed. Normal Docker base-image
+      fetching also failed on DNS; services were rebuilt from cached bases, not from a clean build.
+      C02-C09 remain partial because the dashboard does not consistently show fixture-level IDs and values,
+      all earlier automation outcomes, or S05 connector state. The clean GitHub Actions runtime and package
+      workflow were not run.

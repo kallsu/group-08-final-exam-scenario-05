@@ -1,18 +1,16 @@
-import logging
 import os
 import psycopg
+from app.data.database_config import require_database_url
 from psycopg.rows import dict_row
 
 
 class TelemetryRepository:
     """Read telemetry and trace rows using parameterised PostgreSQL queries."""
     def __init__(self):
-        self.url = os.getenv("DATABASE_URL", "postgresql://postgres:postgres@postgres:5432/postgres")
-        if not os.getenv("DATABASE_URL"):
-            logging.warning("DATABASE_URL is missing; using the local Compose default")
+        self.url = os.getenv("DATABASE_URL")
 
     def _connection(self):
-        return psycopg.connect(self.url, row_factory=dict_row, connect_timeout=5)
+        return psycopg.connect(require_database_url(self.url), row_factory=dict_row, connect_timeout=5)
 
     def health(self):
         """Check database connectivity."""

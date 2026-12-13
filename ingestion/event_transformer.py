@@ -9,6 +9,14 @@ NUMERIC_METRICS = ("temperature", "pm25", "battery_charge", "charging_power", "c
 BOOLEAN_METRICS = ("smoke", "leak")
 ENUM_METRICS = ("connector_status",)
 CONNECTOR_STATES = ("connected", "locked", "unlocked", "disconnected")
+SCENARIO_STATUS_VALUES = (
+    "charging switch off",
+    "controller limits to 7 kW",
+    "fan on",
+    "first confirmed reservation wins; second rejected",
+    "existing reservation wins; requested cars rejected",
+    "connector locked when active and unlocked after completion",
+)
 NUMERIC_RANGES = {
     "temperature": (18, 50),
     "pm25": (0, 100),
@@ -55,8 +63,27 @@ class EventTransformer:
             elif metric in ENUM_METRICS:
                 if value not in CONNECTOR_STATES:
                     raise ValueError("connector_status must be a supported connector state")
+            elif metric == "scenario_status":
+                if value not in SCENARIO_STATUS_VALUES:
+                    raise ValueError("scenario_status is not supported")
             else:
                 raise ValueError("Unknown metric")
+            if "rule_metric" in raw or "rule_value" in raw:
+                rule_metric, rule_value = raw.get("rule_metric"), raw.get("rule_value")
+                if rule_metric not in ("battery_charge", "charging_power", "charger_temperature"):
+                    raise ValueError("Invalid fixture rule metric")
+                if type(rule_value) not in (int, float) or not math.isfinite(rule_value):
+                    raise ValueError("Fixture rule value must be a finite number")
+                lower, upper = NUMERIC_RANGES[rule_metric]
+                if not lower <= rule_value <= upper:
+                    raise ValueError("Fixture rule value is outside the accepted range")
+                expected_status = {
+                    "battery_charge": "charging switch off",
+                    "charging_power": "controller limits to 7 kW",
+                    "charger_temperature": "fan on",
+                }[rule_metric]
+                if metric != "scenario_status" or value != expected_status:
+                    raise ValueError("Fixture rule result does not match its input")
             if raw.get("unit") is not None and not isinstance(raw["unit"], str):
                 raise ValueError("unit must be a string or null")
         except (KeyError, TypeError, OverflowError, OSError) as exc:
@@ -88,7 +115,7 @@ class EventTransformer:
             observed_at=self.parse_timestamp(raw["timestamp"]),
             numeric_value=Decimal(str(value)) if metric in NUMERIC_METRICS else None,
             boolean_value=value if metric in BOOLEAN_METRICS else None,
-            text_value=value if metric in ENUM_METRICS else None,
+            text_value=value if metric in ENUM_METRICS or metric == "scenario_status" else None,
             unit=raw.get("unit"),
             raw_event=raw,
         )
