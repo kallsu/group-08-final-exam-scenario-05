@@ -1,0 +1,18 @@
+student_id: "6704860019"
+entries:
+  - id: "AI-01"
+    date_utc: "2026-12-11T16:35:00Z"
+    task_ref: "US-04"
+    tool: "AI Assistant (Antigravity)"
+    purpose: "Add 390px mobile layout, S05 EV telemetry cards, and safe HTTP 503 handling"
+    prompt_excerpt: "Give completed ready-made codes for Member 4 W4 + F-04 files"
+    response_excerpt: "Updated telemetry_routes.py with EV metrics and safe 503 HTTPException, telemetry.js with EV cards and retrieval error message, and main.css mobile rules"
+    decision: "adapted"
+    reason: "Preserved all existing smart-home charts/timelines while adding EV cards and graceful DB outage errors"
+    output_used: "Updated backend-api/app/routes/telemetry_routes.py, frontend-web/scripts/telemetry.js, and frontend-web/assets/styles/main.css"
+    verification_method: "Tested /api/v1/telemetry/latest with Postgres running and stopped (F-04) in the browser"
+    verification_result: "Returned HTTP 200 when Postgres ran and safe HTTP 503 JSON detail 'Telemetry database is temporarily unavailable' when stopped"
+    evidence_refs:
+      - "backend-api/app/routes/telemetry_routes.py"
+      - "frontend-web/scripts/telemetry.js"
+      - "frontend-web/assets/styles/main.css"
