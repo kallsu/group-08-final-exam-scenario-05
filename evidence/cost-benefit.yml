@@ -14,7 +14,7 @@ evidence_refs:
   - fixtures/scenario-cases.yml
   - README.md
   - tools/reservation-lookup.ps1
-  - evidence/screenshots/C30-reservation-lookup.png
+  - docs/screenshots/C30-reservation-lookup.png
 
 baseline:
   value: 7.56

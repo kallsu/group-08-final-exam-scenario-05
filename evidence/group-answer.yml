@@ -17,8 +17,8 @@ requirements:
       charge of 80%. External MQTT acceptance and a second
       clean end-to-end run remain pending.
     evidence_refs:
-      - evidence/screenshots/C20-local-mqtt-sql.png
-      - evidence/screenshots/C20-local-mobile.png
+      - docs/screenshots/C20-local-mqtt-sql.png
+      - docs/screenshots/C20-local-mobile.png
       - ingestion/subscriber.py
       - ingestion/event_transformer.py
       - ingestion/database.py
