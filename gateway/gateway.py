@@ -9,7 +9,7 @@ import uuid
 
 import paho.mqtt.client as mqtt
 
-from configurations.constants import APPLICATION_IN, APPLICATION_OUT, PUBLIC_RUN_ID, TOPIC_ROOT
+from configurations.constants import (APPLICATION_IN, APPLICATION_OUT, S05_RUN_ID, TOPIC_ROOT, s05_telemetry_topic)
 from configurations.device_registry import ACTUATOR_IDS, SENSOR_METRICS, parse_application_command, parse_actuator_status, sensor_matches
 from mqtt_connection import MqttConnection
 from registration_client import RegistrationClient
@@ -30,7 +30,7 @@ class Gateway:
             port=int(os.getenv("PRIVATE_MQTT_PORT", "1883")),
         )
         self.public_mqtt = MqttConnection(
-            f"{PUBLIC_RUN_ID}-{id}-public" if PUBLIC_RUN_ID else f"{id}-public", self._on_public_connect, self._on_public_message,
+            f"s05-{S05_RUN_ID}-gateway", self._on_public_connect, self._on_public_message,
             host=os.getenv("PUBLIC_MQTT_HOST", "public-broker"),
             port=int(os.getenv("PUBLIC_MQTT_PORT", "1883")),
         )
@@ -104,8 +104,24 @@ class Gateway:
 
             if metric == "temperature":
                 event["unit"] = payload["unit"]
+            else:
+                event["unit"] = {
+                    "battery_charge": "%",
+                    "charging_power": "kW",
+                    "charger_temperature": "deg C",
+                    "connector_status": "enum",
+                }.get(metric)
 
-            self._send(event)
+            if metric in {"battery_charge", "charging_power", "charger_temperature", "connector_status"}:
+                # S05 telemetry uses its own public topic family. Ingestion
+                # subscribes to this exact run-scoped namespace.
+                result = self.public_mqtt.client.publish(
+                    s05_telemetry_topic(device_id), json.dumps(event), qos=1
+                )
+                if result.rc != mqtt.MQTT_ERR_SUCCESS:
+                    logger.error("S05 telemetry publication failed event_id=%s rc=%s", event["event_id"], result.rc)
+            else:
+                self._send(event)
 
         elif metric == "status" and device_id in ACTUATOR_IDS:
             if getattr(message, "retain", False):
@@ -149,6 +165,11 @@ class Gateway:
         # integer timestamp or PM2.5 reading is expected.
         if set(payload) != expected_keys or type(payload["timestamp"]) is not int or payload["timestamp"] < 0:
             return False
+
+        # Read the value before any metric-specific validation. The previous
+        # version referenced `value` first for EV metrics, raising UnboundLocalError.
+        value = payload["value"]
+
         if metric == "battery_charge":
             return type(value) in (int, float) and 0 <= value <= 100
 
@@ -159,11 +180,7 @@ class Gateway:
             return type(value) in (int, float) and -10 <= value <= 100
 
         if metric == "connector_status":
-            return value in ("locked", "unlocked")
-        
-
-        value = payload["value"]
-        
+            return value in ("connected", "locked", "unlocked", "disconnected")
 
         if metric in ("smoke", "leak"):
             return type(value) is bool

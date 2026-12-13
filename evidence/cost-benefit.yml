@@ -1,0 +1,58 @@
+requirement_id: S05-R30
+intended_user: Authorised fleet charging coordinator
+activity: Identify confirmed and rejected charger reservations
+
+procedure: >-
+  The same operator performed a manual booking log lookup
+  and a prototype reservation lookup using a stopwatch.
+  Both tasks used CAR-01 and CAR-02 requesting CHARGER-01
+  at 10:00 UTC, with CAR-01 requesting first.
+  Both methods identified CAR-01 as confirmed and
+  CAR-02 as rejected.
+
+evidence_refs:
+  - fixtures/scenario-cases.yml
+  - README.md
+  - tools/reservation-lookup.ps1
+  - evidence/screenshots/C30-reservation-lookup.png
+
+baseline:
+  value: 7.56
+  unit: s
+  source: Observed manual stopwatch measurement.
+  kind: measured
+
+prototype:
+  value: 3.16
+  unit: s
+  source: Observed prototype stopwatch measurement.
+  kind: measured
+
+one_time_cost:
+  value: null
+  currency: THB
+  source: Actual development costs not supplied.
+
+annual_operating_cost:
+  value: null
+  currency: THB
+  source: No sourced recurring costs available.
+
+assumptions:
+  - Both methods used the same operator and task.
+  - The manual booking log used synthetic request times.
+  - The operator already knew the expected answer.
+  - Only one timed trial was performed per method.
+  - The prototype used a local command-line lookup.
+  - Results cannot establish long-term savings.
+
+difference: -4.40
+annual_benefit: null
+annual_net_benefit: null
+simple_payback_years: null
+
+missing_inputs:
+  - Actual group development hours.
+  - Documented labour cost.
+  - Annual task frequency.
+  - Sourced recurring operating costs.

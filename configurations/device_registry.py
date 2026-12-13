@@ -1,4 +1,4 @@
-"""Supported device catalogue for the smart-home demonstration.
+﻿"""Supported device catalogue for the smart-home demonstration.
 
 Provisioning is separate from saved operator registration and connection state.
 """
@@ -25,6 +25,10 @@ from configurations.device_spec import DeviceSpec
 # MappingProxyType makes a dictionary read-only, so a running service cannot
 # accidentally change the operator's command rules or device list.
 _POWER_COMMANDS = MappingProxyType({
+    "set_power": CommandSpec(bool, (False, True)),
+})
+
+_CHARGER_COMMANDS = MappingProxyType({
     "set_power": CommandSpec(bool, (False, True)),
     "stop_charging": CommandSpec(bool, (False, True)),
     "limit_power": CommandSpec(int, (7,)),
@@ -83,7 +87,7 @@ DEVICE_REGISTRY: Mapping[str, DeviceSpec] = MappingProxyType({
     "CAR-01-TEMP": _sensor("charger_temperature"),
     "CAR-01-CONN": _sensor("connector_status"),
     "CAR-02": _sensor("battery_charge"),
-    "CHARGER-01": _actuator(),
+    "CHARGER-01": DeviceSpec("actuator", commands=_CHARGER_COMMANDS),
 })
 
 
@@ -242,3 +246,4 @@ def catalogue_entry(device_id: str) -> dict:
 
 from configurations.room_layout import validate_layout
 validate_layout(DEVICE_REGISTRY)
+

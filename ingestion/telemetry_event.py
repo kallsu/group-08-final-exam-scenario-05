@@ -9,7 +9,7 @@ from uuid import UUID
 class TelemetryEvent:
     """A transformed sensor reading, independent of its ingestion trace."""
 
-    event_id: UUID
+    event_id: UUID | str
     device_id: str
     metric: str
     observed_at: datetime

@@ -1,0 +1,97 @@
+﻿
+cases:
+  - id: F-01
+    student_id: "6704860024"
+    trigger: "S05-X23: Publish s05-failure-01 twice using MQTT QoS 1."
+    observed: >-
+      Both publishes received PUBACK. The first event produced
+      database_inserted and the second produced database_duplicate.
+      SQL confirmed one raw row and one processed row.
+    diagnosis: >-
+      Unique event IDs and ON CONFLICT DO NOTHING prevent
+      duplicate records from being stored.
+    rerun_outcome: >-
+      Passed locally. Both deliveries were processed without
+      creating duplicate stored records.
+    evidence_refs:
+      - evidence/screenshots/F01-local-duplicate.png
+      - fixtures/scenario-cases.yml
+      - ingestion/database.py
+      - ingestion/worker.py
+
+  - id: F-02
+    student_id: "6704860020"
+    trigger: >-
+      S05-X24: Inject a processed SQL write failure for
+      s05-failure-02 and then publish a fresh event after recovery.
+    observed: >-
+      The failed event produced database_write_failed with
+      RuntimeError. One raw row remained and zero processed
+      rows were stored.
+    diagnosis: >-
+      Raw storage and processed SQL writes are separate.
+      A processed write failure does not remove the raw event.
+    rerun_outcome: >-
+      Passed locally. After removing the temporary SQL constraint,
+      s05-failure-02-fresh was successfully stored with a value
+      of 80%. The original failed event remained unprocessed.
+      No automatic replay was observed.
+    evidence_refs:
+      - evidence/screenshots/F02-local-write-failure.png
+      - evidence/screenshots/F02-local-recovery.png
+      - fixtures/scenario-cases.yml
+      - ingestion/database.py
+      - ingestion/worker.py
+      - README.md
+
+  - id: F-03
+    student_id: "6704860016"
+    trigger: >-
+      S05-X25: Publish s05-failure-03 with a non-numeric
+      battery charge value.
+    observed: >-
+      MQTT acknowledged the message, but validation produced
+      message_rejected with ValueError: numeric metric requires
+      a finite number. Both raw and processed row counts were zero.
+    diagnosis: >-
+      Numeric validation rejects invalid battery readings
+      before they enter the storage pipeline.
+    rerun_outcome: >-
+      Passed locally. Invalid telemetry was rejected without
+      creating raw or processed records.
+    evidence_refs:
+      - evidence/screenshots/F03-local-invalid-telemetry.png
+      - fixtures/scenario-cases.yml
+      - ingestion/event_transformer.py
+      - ingestion/subscriber.py
+      - README.md
+
+  - id: F-04
+    student_id: "6804860019"
+    trigger: >-
+      S05-X26: Store s05-failure-04, stop PostgreSQL,
+      request telemetry and then restore PostgreSQL.
+    observed: >-
+      Before the outage, the API returned HTTP 200 with
+      the CAR-01 battery reading of 80%.
+      During the outage, the API returned HTTP 503 with
+      the message Telemetry database is temporarily unavailable.
+      The browser displayed timeout warnings and unavailable controls.
+    diagnosis: >-
+      Database exception handling prevents internal errors
+      from being exposed to API users. The frontend warns
+      users when services are unavailable.
+    rerun_outcome: >-
+      Passed locally. PostgreSQL returned to healthy status.
+      The same API request returned HTTP 200 and the original
+      s05-failure-04 reading of 80% without republishing.
+    evidence_refs:
+      - evidence/screenshots/F04-local-before.png
+      - evidence/screenshots/F04-local-api-outage.png
+      - evidence/screenshots/F04-local-browser-outage.png
+      - evidence/screenshots/F04-local-recovery.png
+      - fixtures/scenario-cases.yml
+      - backend-api/app/routes/telemetry_routes.py
+      - backend-api/app/data/telemetry_repository.py
+      - README.md
+

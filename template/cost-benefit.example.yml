@@ -7,16 +7,16 @@
     "fixtures/scenario-cases.yml"
   ],
   "baseline": {
-    "value": 60,
+    "value": null,
     "unit": "s",
-    "source": "Synthetic illustration, replace with an observed result",
-    "kind": "simulated"
+    "source": "Pending: record the observed manual lookup stopwatch time.",
+    "kind": "pending"
   },
   "prototype": {
-    "value": 40,
+    "value": null,
     "unit": "s",
-    "source": "Synthetic illustration, replace with an observed result",
-    "kind": "simulated"
+    "source": "Pending: record the observed prototype lookup stopwatch time.",
+    "kind": "pending"
   },
   "one_time_cost": {
     "value": null,
@@ -29,13 +29,18 @@
     "source": "Cite operating costs for the chosen deployment."
   },
   "assumptions": [
-    "CAR-01 confirmed; CAR-02 rejected. Use identical start and stop rules."
+    "Use the same operator, task presentation, start rule and stop rule for both runs.",
+    "Correct answer in both runs: CAR-01 is confirmed; CAR-02 is rejected for the same CHARGER-01 slot.",
+    "Record prototype minus baseline. Negative is faster; positive is slower."
   ],
-  "difference": -20,
+  "difference": null,
   "annual_benefit": null,
   "annual_net_benefit": null,
   "simple_payback_years": null,
   "missing_inputs": [
-    "Observed timings, actual development hours, task frequency, labour cost basis and deployment costs"
+    "Observed manual and prototype stopwatch times.",
+    "Implemented prototype reservation lookup must be available before timing.",
+    "Actual group development hours and any evidenced labour/setup cost.",
+    "Task frequency and any sourced annual hosting/hardware cost before annual benefit or payback can be calculated."
   ]
 }

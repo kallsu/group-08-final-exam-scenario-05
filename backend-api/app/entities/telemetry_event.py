@@ -8,7 +8,7 @@ from uuid import UUID
 @dataclass(frozen=True, slots=True)
 class TelemetryEvent:
     """A stored sensor reading; the original envelope remains in storage."""
-    event_id: UUID
+    event_id: UUID | str
     device_id: str
     metric: str
     observed_at: datetime

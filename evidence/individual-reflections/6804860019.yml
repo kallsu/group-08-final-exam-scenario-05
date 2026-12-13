@@ -1,0 +1,42 @@
+
+student_id: "6804860019"
+reflections:
+  - topic: "Contribution and coordination"
+    reflection: >-
+      My assigned workstream was W5/W6, covering testing,
+      recovery documentation, cost comparison and submission
+      packaging. I prepared the runbook, started the Docker
+      services and tested the local telemetry pipeline.
+      I performed four reliability investigations and
+      collected screenshots and SQL results.
+      The repairs were committed to w5-w6-runbook-cost
+      with commit 9d60b1d.
+    evidence_refs:
+      - README.md
+      - compose.yaml
+      - evidence/group-answer.yml
+      - evidence/debugging.yml
+
+  - topic: "Verification, AI use and remaining work"
+    reflection: >-
+      I used ChatGPT to assist with code repairs,
+      troubleshooting and test preparation.
+      My assigned F-04 investigation demonstrated that
+      the API returned a safe HTTP 503 when PostgreSQL
+      was stopped. After restarting PostgreSQL, the
+      original battery reading was accessible again
+      without republishing the event.
+      External MQTT connectivity remained a limitation,
+      so the reliability tests were performed locally.
+      The C30 comparison and final submission checks
+      remained pending at this stage.
+    evidence_refs:
+      - evidence/ai-use/6804860019.yml
+      - evidence/debugging.yml
+      - evidence/cost-benefit.yml
+      - README.md
+
+ai_entry_ids:
+  - AI-W5-01
+
+integrity_confirmation: true

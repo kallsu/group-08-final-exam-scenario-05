@@ -20,14 +20,18 @@ class Database:
                 conn.execute("""INSERT INTO ingestion_trace_events
                     (trace_id,event_id,stage,outcome,occurred_at,device_id,worker_name,duration_ms,error_type,error_message,details)
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                    (row["trace_id"], row["event_id"], row["stage"], row["outcome"], row["occurred_at"], row["device_id"], row["worker_name"], row["duration_ms"], row["error_type"], row["error_message"], Jsonb(row["details"])))
+                    (row["trace_id"], str(row["event_id"]) if row["event_id"] is not None else None,
+                     row["stage"], row["outcome"], row["occurred_at"], row["device_id"],
+                     row["worker_name"], row["duration_ms"], row["error_type"], row["error_message"],
+                     Jsonb(row["details"])))
         except Exception as exc:
             self.logger.error("Trace persistence unavailable at stage %s (%s)", row["stage"], type(exc).__name__)
 
     def insert(self, event):
         """Commit one reading and return false for an existing event ID."""
-        columns = "event_id,device_id,metric,observed_at,numeric_value,boolean_value,unit,raw_event"
-        values = [event.event_id, event.device_id, event.metric, event.observed_at, event.numeric_value, event.boolean_value, event.unit, Jsonb(event.raw_event)]
+        columns = "event_id,device_id,metric,observed_at,numeric_value,boolean_value,text_value,unit,raw_event"
+        values = [str(event.event_id), event.device_id, event.metric, event.observed_at,
+                  event.numeric_value, event.boolean_value, event.text_value, event.unit, Jsonb(event.raw_event)]
         if event.received_at is not None:
             columns += ",received_at"
             values.append(event.received_at)
@@ -47,5 +51,5 @@ class Database:
                 VALUES (%s, %s, %s)
                 ON CONFLICT (event_id) DO NOTHING
                 """,
-                (raw["event_id"], raw["device_id"], Jsonb(raw)),
+                (str(raw["event_id"]), raw["device_id"], Jsonb(raw)),
             )

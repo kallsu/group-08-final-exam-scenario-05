@@ -79,3 +79,203 @@ Document the prototype injection, raw and processed lookups, 390 px browser view
 - [GitHub Actions guide](GITHUB-ACTIONS.md), [PR workflow](.github/workflows/check-project.yml) and [merge workflow](.github/workflows/build-submission.yml)
 - [Device dependencies](requirements.txt), [API dependencies](backend-api/requirements.txt), [ingestion dependencies](ingestion/requirements.txt), [CI dependencies](requirements-ci.txt) and [baseline tests](tests/)
 - [Student validation](tools/validate.py) and [build, runtime and ZIP command](tools/project.py). The merge generates `evidence/run.yml`, `evidence/runtime.yml` and `evidence/tests.yml`.
+
+
+## W5/W6 · Testing, recovery, cost and release
+
+This section is the repeatable runbook for S05. It uses synthetic vehicle and charger IDs only. Do not put driver names, trip history, access tokens or credentials in MQTT payloads, screenshots or logs.
+
+### Run a disposable S05 external-broker project
+
+Keep the ordinary `lesson11` stack intact. Use a separate Compose project and separate host ports so this test gets its own database volume and does not take over the existing dashboard.
+
+```sh
+export S05_RUN_ID="$(cat /proc/sys/kernel/random/uuid | tr -d '-')"
+export IOT_RUN_ID="$S05_RUN_ID"
+export LESSON11_API_PORT=18100
+export LESSON11_WEB_PORT=18180
+export LESSON11_MQTT_PORT=18183
+export S05_PROJECT="s05-$S05_RUN_ID"
+
+docker compose -p "$S05_PROJECT" -f compose.yaml -f compose.external.yaml up --build --wait
+```
+
+The app-side MQTT clients connect to `test.mosquitto.org:1883` with QoS 1. The S05 telemetry filter is `128-354/s05/$S05_RUN_ID/telemetry/+`. The ingestion client ID is `s05-$S05_RUN_ID-ingestion-1`; the Gateway and API use `s05-$S05_RUN_ID-gateway` and `s05-$S05_RUN_ID-backend`. Use `s05-$S05_RUN_ID-observer` for the independent observer.
+
+Start the observer in a second terminal before publishing:
+
+```sh
+docker run --rm -it eclipse-mosquitto:2 mosquitto_sub \
+  -h test.mosquitto.org -p 1883 \
+  -i "s05-$S05_RUN_ID-observer" -q 1 -v \
+  -t "128-354/s05/$S05_RUN_ID/telemetry/+"
+```
+
+### S05-C20 · External MQTT to raw SQL to phone dashboard
+
+The fixture's published case shape is normalised by ingestion into the typed telemetry envelope. The source `event_id`, `device_id`, `timestamp`, `value` and `unit` are retained. The assessment's `s05-trace-01` event ID is intentionally a text ID, not rewritten as a UUID.
+
+```sh
+docker compose -p "$S05_PROJECT" -f compose.yaml -f compose.external.yaml exec -T public-broker \
+  mosquitto_pub -h test.mosquitto.org -p 1883 \
+  -i "s05-$S05_RUN_ID-injector" -q 1 \
+  -t "128-354/s05/$S05_RUN_ID/telemetry/CAR-01" \
+  -m "{\"event_id\":\"s05-trace-01\",\"run_id\":\"$S05_RUN_ID\",\"device_id\":\"CAR-01\",\"timestamp\":\"2026-11-25T12:01:00Z\",\"value\":80,\"unit\":\"%\",\"sensor_field\":\"battery_charge\"}"
+```
+
+Inspect raw acceptance:
+
+```sh
+docker compose -p "$S05_PROJECT" -f compose.yaml -f compose.external.yaml exec -T postgres \
+  psql -U telemetry -d telemetry -c \
+  "SELECT event_id, device_id, received_at, raw_payload FROM raw_events WHERE event_id='s05-trace-01';"
+```
+
+Inspect the typed SQL row:
+
+```sh
+docker compose -p "$S05_PROJECT" -f compose.yaml -f compose.external.yaml exec -T postgres \
+  psql -U telemetry -d telemetry -c \
+  "SELECT event_id, device_id, metric, numeric_value, text_value, unit, observed_at FROM telemetry_events WHERE event_id='s05-trace-01';"
+```
+
+The expected typed result is one row: `s05-trace-01`, `CAR-01`, `battery_charge`, `80`, `%`. Open `http://127.0.0.1:18180/` and use the `CAR-01 / battery_charge` card; it should show the same source event ID, value and unit. Check the JSON endpoint at `http://127.0.0.1:18100/api/v1/telemetry/latest?device_id=CAR-01&metric=battery_charge`. Set the browser viewport to 390 px and record the screenshot or other permitted evidence. This verifies C20's telemetry path only; it does not prove EV commands, reported actuator state or reservation handling.
+
+For the API/database migration on an existing database volume, run this once after the updated Compose file mounts the migration:
+
+```sh
+docker compose -p "$S05_PROJECT" -f compose.yaml -f compose.external.yaml exec -T postgres \
+  psql -v ON_ERROR_STOP=1 -U telemetry -d telemetry -f /opt/s05/s05_upgrade.sql
+```
+
+Fresh disposable databases run the migration as part of initialisation. The migration changes event IDs to text so the exact published case ID can be stored; existing UUID event IDs continue to work as text.
+
+### US-05 / S05-C22 · Command and separately reported state
+
+The supplied snapshot does not yet implement the S05 `/command/{device_id}` and `/state/{device_id}` transport through an authorised backend control path. The existing Lesson 11 path uses its private `my-house/gw/{device_id}/command` topic and reports boolean actuator status on the legacy application topic. Do not claim S05-C22 passed or publish an unauthorised command directly to the anonymous public broker. W1/W4 must complete and verify the scoped S05 command, correlated state report and simulated effect before this acceptance criterion can be signed off.
+
+### F-01 / S05-C23 · Duplicate event
+
+Reset the disposable run first and verify the test ID is absent from both tables. Publish the exact same JSON and event ID twice to the same S05 telemetry topic. Query `raw_events` and `telemetry_events` by that ID. The expected count is one row in each table; the ingestion trace should include a `database_duplicate` stage for the second delivery. Do not use a different ID for the second publish.
+
+### F-02 / S05-C24 · Failed processed SQL write
+
+In the disposable database only, temporarily rename the processed table:
+
+```sh
+docker compose -p "$S05_PROJECT" -f compose.yaml -f compose.external.yaml exec -T postgres \
+  psql -v ON_ERROR_STOP=1 -U telemetry -d telemetry -c \
+  "ALTER TABLE telemetry_events RENAME TO telemetry_events_hold;"
+```
+
+Publish the fixed failed event fixture. Confirm the event exists in `raw_events`. The processed table is temporarily unavailable under its original name during the fault. Record the ingestion `database_write_failed` trace/log, then restore the table:
+
+```sh
+docker compose -p "$S05_PROJECT" -f compose.yaml -f compose.external.yaml exec -T postgres \
+  psql -v ON_ERROR_STOP=1 -U telemetry -d telemetry -c \
+  "ALTER TABLE telemetry_events_hold RENAME TO telemetry_events;"
+```
+
+After restoring the table, query the failed event ID and confirm that its processed row is absent. Unless an explicit documented replay is performed, record it as missed. Publish the fixture's separate fresh event ID and confirm one raw row and one processed row. The code does not claim automatic replay.
+
+### F-03 / S05-C25 · Invalid numeric field
+
+Publish the S05-X25 fixture unchanged. The subscriber should record a `message_rejected` stage with a validation reason. Query both `raw_events` and `telemetry_events` by the event ID; neither should contain a row. Do not edit the value into a valid number for this test.
+
+### F-04 / S05-C26 · SQL read interruption
+
+First store a valid event and verify the API can return it. In the disposable project, stop PostgreSQL:
+
+```sh
+docker compose -p "$S05_PROJECT" -f compose.yaml -f compose.external.yaml stop postgres
+```
+
+Request `/api/v1/telemetry/latest`. Record the HTTP 503 response and the safe error body, without exposing connection details. Restore PostgreSQL and wait for health:
+
+```sh
+docker compose -p "$S05_PROJECT" -f compose.yaml -f compose.external.yaml start postgres
+docker compose -p "$S05_PROJECT" -f compose.yaml -f compose.external.yaml ps
+```
+
+Query the same event ID again and record whether it is readable after recovery.
+
+### Run-scoped reset
+
+Only after evidence is captured, remove the disposable test project and its own volume:
+
+```sh
+docker compose -p "$S05_PROJECT" -f compose.yaml -f compose.external.yaml down --volumes --remove-orphans
+```
+
+This command is scoped to the unique `S05_PROJECT`; never use `down --volumes` against the ordinary team project. Keep the run ID, observer output, queries and screenshots associated with that run.
+
+### S05-C30 · Stopwatch cost comparison
+
+Use the same operator, task presentation and stopwatch rules for both runs. Present: “CAR-01 and CAR-02 request CHARGER-01 for 10:00 UTC. CAR-01 confirms first. Which reservation is confirmed and which is rejected?” Start timing when the task is shown and stop when the operator gives both correct results. Record manual seconds, prototype seconds and `prototype - manual`. A negative difference means the prototype was faster; a positive difference means it was slower.
+
+The supplied snapshot contains a `reserve_charger()` helper but does not expose a reservation lookup route or dashboard flow. Therefore a valid prototype lookup and stopwatch result remain pending until that feature is available. Keep both timings and their difference `null` until measured. Keep annual savings, annual net benefit and payback `null` unless task frequency and cost inputs have defensible sources.
+
+### Release checks
+
+From a Git checkout on the W5/W6 branch, install the declared dependencies and run the example validation, actual evidence validation and project checks:
+
+```sh
+python tools/project.py install
+python tools/validate.py --examples
+python tools/validate.py
+python tools/project.py check
+```
+
+The actual evidence validation is expected to remain blocked until all five students have added their own AI-use and reflection files and the reflections have been reviewed and attested by their authors. The runtime build also needs the required live checks and a successful GitHub Actions run.
+
+Before merge, every member must provide their own `evidence/ai-use/<student-id>.yml` and `evidence/individual-reflections/<student-id>.yml`. The final build workflow runs the isolated runtime probes and generates `evidence/run.yml`, `evidence/runtime.yml` and `evidence/tests.yml`; the ZIP is only ready after that workflow succeeds.
+
+
+### W5/W6 observed verification results
+
+- Local MQTT telemetry: one raw and one processed record.
+- Mobile dashboard: CAR-01 battery charge displayed at 80%.
+- F-01: Duplicate storage prevented.
+- F-02: Raw data retained during an injected SQL write failure.
+- F-03: Invalid numeric telemetry rejected.
+- F-04: Safe HTTP 503 returned during PostgreSQL outage.
+- Recovery: Original reading available after database restart.
+- Automated tests: 112 passed, 9 skipped, 0 failed.
+- External MQTT: Connection attempts failed; external acceptance remains pending.
+
+### C30 measured reservation lookup
+
+The manual booking log and prototype lookup identified
+CAR-01 as confirmed and CAR-02 as rejected for CHARGER-01
+at 10:00 UTC.
+
+Run the local prototype lookup:
+
+    powershell -ExecutionPolicy Bypass -File tools/reservation-lookup.ps1
+
+Results:
+
+- Manual lookup: 7.56 seconds.
+- Prototype lookup: 3.16 seconds.
+- Difference: -4.40 seconds.
+- Observed time reduction: 58.2%.
+
+Only one trial per method was performed. The operator knew
+the expected answer. Annual savings and payback remain unknown.
+
+### Actual F-02 fault injection
+
+The recorded local investigation used a temporary CHECK
+constraint instead of renaming the processed table.
+
+Inject the failure:
+
+    ALTER TABLE telemetry_events ADD CONSTRAINT f02_test_failure CHECK (event_id <> 's05-failure-02');
+
+Remove the failure:
+
+    ALTER TABLE telemetry_events DROP CONSTRAINT IF EXISTS f02_test_failure;
+
+Publish the separate fresh event after removing the constraint.
+The original failed event was not automatically replayed.
+

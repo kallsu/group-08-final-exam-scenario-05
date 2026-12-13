@@ -1,0 +1,51 @@
+student_id: "6804860019"
+entries:
+  - id: AI-W5-01
+    date_utc: "2026-12-12T22:21:00Z"
+    task_ref: "W5/W6; S05-R20; S05-R30"
+    tool: ChatGPT WebChat
+    model: GPT-6
+    purpose: >-
+      Review the uploaded S05 repository and assessment playbook, identify W5/W6 blockers, and prepare
+      assessment-aligned code, validation and runbook updates.
+    prompt_excerpt: >-
+      Help me finish my assigned Testing, Recovery Runbook, Cost and Submission workstream for Scenario S05.
+      Use only synthetic inputs and the supplied assessment instructions.
+    response_excerpt: >-
+      The supplied cost schema rejected the required null stopwatch values. The S05 ingestion and
+      dashboard path also needed to preserve the published text event ID and expose it in the EV card.
+    decision: adapted
+    reason: >-
+      Used the review to prepare a limited patch and explicit runbook. Kept all live test outcomes pending
+      where no actual broker capture, failure injection or stopwatch result was available.
+    output_used: >-
+      Prepared changes to S05 fixture normalisation, text event ID storage, connector state persistence,
+      dashboard latest fields, cost schema/validator, W5/W6 README runbook and evidence drafts.
+    verification_method: >-
+      Inspected the source and assessment fixtures; ran python3 tools/validate.py --examples, Python
+      compileall and the frontend Node test file. Compared live stack checks supplied by the student.
+    verification_result: >-
+      Example YAML validation and Python compilation passed.
+      Frontend tests passed 10/10. All nine Docker services
+      started successfully. The local MQTT pipeline stored
+      and displayed the S05 battery fixture correctly.
+      F-01 through F-04 passed locally. The frontend 502
+      error was resolved by restarting the frontend service.
+      Repairs were committed to branch w5-w6-runbook-cost
+      with commit 9d60b1d. External MQTT verification,
+      C30 measurements, full Python tests and GitHub Actions
+      submission verification remain pending.
+    evidence_refs:
+      - README.md
+      - tools/validate.py
+      - template/cost-benefit.schema.yml
+      - tests/test_submission_contract.py
+      - tests/test_broker_pipeline.py
+      - compose.external.yaml
+    limitations: >-
+      AI assisted with code repairs, troubleshooting,
+      test commands and documentation. The student executed
+      the local tests and captured actual results.
+      External MQTT connectivity was unsuccessful.
+      No stopwatch measurements or teammate contributions
+      were invented.
