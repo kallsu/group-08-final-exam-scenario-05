@@ -1,77 +1,97 @@
+﻿
 cases:
   - id: F-01
     student_id: "6704860024"
-    trigger: "S05-X23: publish the same synthetic event ID twice to the run-scoped S05 telemetry topic."
+    trigger: "S05-X23: Publish s05-failure-01 twice using MQTT QoS 1."
     observed: >-
-      Live failure test not yet run in the submitted environment. Static inspection shows raw_events and
-      telemetry_events use ON CONFLICT (event_id) DO NOTHING, and the user-reported startup check showed
-      all nine Compose services running with the API and database healthy. No independent broker capture
-      or one-row SQL result has been supplied.
+      Both publishes received PUBACK. The first event produced
+      database_inserted and the second produced database_duplicate.
+      SQL confirmed one raw row and one processed row.
     diagnosis: >-
-      The storage path is designed to deduplicate by event ID. This is a code-level expectation only until
-      the repeated publish and database queries are captured.
+      Unique event IDs and ON CONFLICT DO NOTHING prevent
+      duplicate records from being stored.
     rerun_outcome: >-
-      Pending live execution. Do not mark recovered or passed until the duplicate is observed, one raw row
-      and one processed row are queried, and the database_duplicate trace is captured.
+      Passed locally. Both deliveries were processed without
+      creating duplicate stored records.
     evidence_refs:
+      - evidence/screenshots/F01-local-duplicate.png
       - fixtures/scenario-cases.yml
       - ingestion/database.py
       - ingestion/worker.py
-      - tests/test_broker_pipeline.py
+
   - id: F-02
     student_id: "6704860020"
     trigger: >-
-      S05-X24: inject one processed SQL write failure for the fixed failed event ID, restore the table,
-      query the failed ID again, then publish the fresh follow-up ID.
+      S05-X24: Inject a processed SQL write failure for
+      s05-failure-02 and then publish a fresh event after recovery.
     observed: >-
-      Live SQL write-failure injection has not been run. Static inspection shows the worker attempts to save
-      the accepted raw event before inserting the processed row and records database_write_failed when
-      the processed insert raises. No actual write-error log, raw/SQL query pair or fresh-event rerun is
-      present in the supplied evidence.
+      The failed event produced database_write_failed with
+      RuntimeError. One raw row remained and zero processed
+      rows were stored.
     diagnosis: >-
-      The worker has a separate raw-write and processed-write boundary. The failure outcome must be
-      established by an injected database failure; no automatic replay is assumed by this runbook.
+      Raw storage and processed SQL writes are separate.
+      A processed write failure does not remove the raw event.
     rerun_outcome: >-
-      Pending live execution. After restoring the processed table, record the failed ID as missed unless
-      an explicit replay is performed and verified. Then record the fresh event's raw row, SQL row and ID.
+      Passed locally. After removing the temporary SQL constraint,
+      s05-failure-02-fresh was successfully stored with a value
+      of 80%. The original failed event remained unprocessed.
+      No automatic replay was observed.
     evidence_refs:
+      - evidence/screenshots/F02-local-write-failure.png
+      - evidence/screenshots/F02-local-recovery.png
       - fixtures/scenario-cases.yml
-      - ingestion/worker.py
       - ingestion/database.py
+      - ingestion/worker.py
       - README.md
+
   - id: F-03
     student_id: "6704860016"
-    trigger: "S05-X25: publish the battery_charge fixture with a non-numeric value."
+    trigger: >-
+      S05-X25: Publish s05-failure-03 with a non-numeric
+      battery charge value.
     observed: >-
-      Live malformed-message test has not been run. Static inspection shows EventTransformer validates
-      numeric metric values before the worker queues or stores an accepted event. No captured rejection
-      reason or empty raw/SQL query result has been supplied.
+      MQTT acknowledged the message, but validation produced
+      message_rejected with ValueError: numeric metric requires
+      a finite number. Both raw and processed row counts were zero.
     diagnosis: >-
-      A string value for battery_charge should be rejected by the numeric metric validator before raw or
-      processed persistence. This remains an expected outcome until the malformed fixture is published.
+      Numeric validation rejects invalid battery readings
+      before they enter the storage pipeline.
     rerun_outcome: >-
-      Pending live execution. Capture the message_rejected reason and confirm zero rows in both tables
-      for the exact event ID.
+      Passed locally. Invalid telemetry was rejected without
+      creating raw or processed records.
     evidence_refs:
+      - evidence/screenshots/F03-local-invalid-telemetry.png
       - fixtures/scenario-cases.yml
       - ingestion/event_transformer.py
       - ingestion/subscriber.py
       - README.md
+
   - id: F-04
-    student_id: "6704860019"
-    trigger: "S05-X26: stop PostgreSQL reads while requesting the telemetry API, then restore PostgreSQL."
+    student_id: "6804860019"
+    trigger: >-
+      S05-X26: Store s05-failure-04, stop PostgreSQL,
+      request telemetry and then restore PostgreSQL.
     observed: >-
-      The user ran the base stack startup check: all nine services were running, and GET /api/v1/health
-      returned status ok with database ok. The SQL read interruption itself has not been performed, so
-      no HTTP 503 response or post-recovery event read has been captured.
+      Before the outage, the API returned HTTP 200 with
+      the CAR-01 battery reading of 80%.
+      During the outage, the API returned HTTP 503 with
+      the message Telemetry database is temporarily unavailable.
+      The browser displayed timeout warnings and unavailable controls.
     diagnosis: >-
-      Telemetry route handlers catch database exceptions and return a safe HTTP 503 response. The
-      interrupted-read and post-restart behaviour still needs a live test.
+      Database exception handling prevents internal errors
+      from being exposed to API users. The frontend warns
+      users when services are unavailable.
     rerun_outcome: >-
-      Pending live execution. Record the safe HTTP 503 response while PostgreSQL is stopped, restore the
-      service, and query the same event ID successfully before marking recovery.
+      Passed locally. PostgreSQL returned to healthy status.
+      The same API request returned HTTP 200 and the original
+      s05-failure-04 reading of 80% without republishing.
     evidence_refs:
+      - evidence/screenshots/F04-local-before.png
+      - evidence/screenshots/F04-local-api-outage.png
+      - evidence/screenshots/F04-local-browser-outage.png
+      - evidence/screenshots/F04-local-recovery.png
       - fixtures/scenario-cases.yml
       - backend-api/app/routes/telemetry_routes.py
       - backend-api/app/data/telemetry_repository.py
       - README.md
+

@@ -10,11 +10,12 @@ architecture: >-
 requirements:
   - id: US-01
     implementation: >-
-      Partially implemented. The repository already has ingestion, raw/typed PostgreSQL storage, API
-      history/latest routes and EV dashboard cards. The S05 telemetry subscriber now normalises
-      sensor_field and ISO timestamps from the published fixture while preserving event_id. Complete
-      S05-C20 only after an independent external MQTT observation, raw query, typed SQL query and
-      390 px dashboard check all show s05-trace-01 / CAR-01 / 80 / %.
+      Verified locally. The S05 telemetry fixture s05-trace-01
+      was published using MQTT QoS 1 and stored as one raw
+      record and one processed SQL record. The 390 px browser
+      dashboard displayed CAR-01, the event ID and battery
+      charge of 80%. External MQTT acceptance and a second
+      clean end-to-end run remain pending.
     evidence_refs:
       - ingestion/subscriber.py
       - ingestion/event_transformer.py
@@ -66,10 +67,14 @@ requirements:
       - devices/actuator.py
   - id: US-06
     implementation: >-
-      Partially implemented. Ingestion has validation, event-ID deduplication, raw-before-processed
-      storage and trace stages. Telemetry API reads return a safe HTTP 503 on database exceptions.
-      F-01 through F-04 still require the runbook's live failure injection, exact-ID queries, logs and
-      clean reruns before recovery outcomes can be claimed.
+      Verified through four local reliability investigations.
+      F-01 prevented duplicate storage. F-02 preserved raw
+      data during a processed write failure and accepted a
+      fresh event after recovery. F-03 rejected invalid numeric
+      telemetry without storing it. F-04 returned a safe
+      HTTP 503 during a database outage and recovered the
+      original reading after PostgreSQL restarted.
+      External MQTT verification remains pending.
     evidence_refs:
       - ingestion/subscriber.py
       - ingestion/worker.py
@@ -109,7 +114,10 @@ responsible_data_handling: >-
   (https://www.dss.go.th/images/contentweb/dss_privacy_policy.html) and the Ministry of Digital Economy
   and Society translation of the PDPA (https://mdes.go.th/law/detail/3577-Personal-Data-Protection-Act-B-E--2562--2019).
 limitations: >-
-  This is a simulated teaching prototype, not a production charger controller. The public broker is
-  an anonymous test transport. No physical vehicle, charger or safety interlock is controlled. S05
-  command/state transport, a usable reservation lookup UI/API and the live failure/cost evidence remain
-  incomplete or pending in the supplied snapshot. Do not represent pending tests as passed.
+  This is a simulated teaching prototype, not a production
+  charger controller. No physical vehicle or safety interlock
+  is controlled. All four reliability investigations passed
+  locally. External MQTT connectivity could not be established,
+  so the local broker was used for testing. EV command/state
+  integration and reservation lookup remain incomplete.
+  The C30 stopwatch comparison has not yet been measured.

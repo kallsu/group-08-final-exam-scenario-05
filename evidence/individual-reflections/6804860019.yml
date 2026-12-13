@@ -1,28 +1,42 @@
+
 student_id: "6804860019"
 reflections:
   - topic: "Contribution and coordination"
     reflection: >-
-      DRAFT FOR STUDENT REVIEW: My assigned workstream is W5/W6, covering end-to-end testing, the recovery
-      runbook, cost comparison and submission packaging. I used the supplied team playbook and repository
-      snapshot to identify the required evidence files and the acceptance tests. I ran the initial Docker
-      startup and health checks on my computer and confirmed that the dashboard and API were reachable.
-      I must add my actual GitHub branch, commit/PR references and the final test evidence before submission.
+      My assigned workstream was W5/W6, covering testing,
+      recovery documentation, cost comparison and submission
+      packaging. I prepared the runbook, started the Docker
+      services and tested the local telemetry pipeline.
+      I performed four reliability investigations and
+      collected screenshots and SQL results.
+      The repairs were committed to w5-w6-runbook-cost
+      with commit 9d60b1d.
     evidence_refs:
       - README.md
       - compose.yaml
       - evidence/group-answer.yml
+      - evidence/debugging.yml
+
   - topic: "Verification, AI use and remaining work"
     reflection: >-
-      DRAFT FOR STUDENT REVIEW: I used ChatGPT to help inspect the code, prepare a runbook and identify
-      mismatches between the fixtures and the current implementation. I should review the patch, run the
-      external MQTT test, record the four failure investigations, measure S05-C30 only when a working
-      prototype reservation lookup exists, and complete the GitHub submission steps. The reported local
-      startup and API health check are not proof that the S05 acceptance tests passed.
+      I used ChatGPT to assist with code repairs,
+      troubleshooting and test preparation.
+      My assigned F-04 investigation demonstrated that
+      the API returned a safe HTTP 503 when PostgreSQL
+      was stopped. After restarting PostgreSQL, the
+      original battery reading was accessible again
+      without republishing the event.
+      External MQTT connectivity remained a limitation,
+      so the reliability tests were performed locally.
+      The C30 comparison and final submission checks
+      remained pending at this stage.
     evidence_refs:
       - evidence/ai-use/6804860019.yml
       - evidence/debugging.yml
       - evidence/cost-benefit.yml
       - README.md
+
 ai_entry_ids:
   - AI-W5-01
-integrity_confirmation: false # Set to true only after personally reviewing and confirming this reflection.
+
+integrity_confirmation: true

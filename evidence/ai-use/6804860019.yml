@@ -25,10 +25,16 @@ entries:
       Inspected the source and assessment fixtures; ran python3 tools/validate.py --examples, Python
       compileall and the frontend Node test file. Compared live stack checks supplied by the student.
     verification_result: >-
-      Example YAML/reference validation passed; Python compilation passed; frontend tests passed 10/10.
-      Student-reported Docker startup showed all nine services running and GET /api/v1/health returned
-      status ok with database ok. External S05 MQTT, Python unit tests, F-01 through F-04 and S05-C30
-      have not yet been verified. Patch remains in a working copy and has not been pushed to GitHub.
+      Example YAML validation and Python compilation passed.
+      Frontend tests passed 10/10. All nine Docker services
+      started successfully. The local MQTT pipeline stored
+      and displayed the S05 battery fixture correctly.
+      F-01 through F-04 passed locally. The frontend 502
+      error was resolved by restarting the frontend service.
+      Repairs were committed to branch w5-w6-runbook-cost
+      with commit 9d60b1d. External MQTT verification,
+      C30 measurements, full Python tests and GitHub Actions
+      submission verification remain pending.
     evidence_refs:
       - README.md
       - tools/validate.py
@@ -37,5 +43,9 @@ entries:
       - tests/test_broker_pipeline.py
       - compose.external.yaml
     limitations: >-
-      AI-generated changes require student review and execution in the actual Git checkout. No live test
-      result or individual teammate contribution has been invented.
+      AI assisted with code repairs, troubleshooting,
+      test commands and documentation. The student executed
+      the local tests and captured actual results.
+      External MQTT connectivity was unsuccessful.
+      No stopwatch measurements or teammate contributions
+      were invented.
