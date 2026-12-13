@@ -1,0 +1,18 @@
+student_id: "6704860024"
+reflections:
+  - topic: "Contribution"
+    reflection: "As W1 owner (Smolonyx), I added S05 external MQTT namespace helpers in configurations/constants.py, registered EV devices and commands in configurations/device_registry.py, updated configurations/room_layout.py with the depot room, added EV metric validation in gateway/gateway.py, and updated tests/test_broker_pipeline.py to expect the four EV metric subscriptions. I also opened the W1 PR linked to Issue #1."
+    evidence_refs:
+      - "configurations/constants.py"
+      - "configurations/device_registry.py"
+      - "configurations/room_layout.py"
+      - "gateway/gateway.py"
+      - "tests/test_broker_pipeline.py"
+  - topic: "AI verification"
+    reflection: "I verified every suggested fix by running the actual unit tests and Docker Compose stack on my machine. Catching the _check_registry RuntimeError, missing depot room layout, and PUBLIC_RUN_ID default kept existing smart-home tests passing alongside the new EV metrics (8/8 and 9/9 OK)."
+    evidence_refs:
+      - "configurations/device_registry.py"
+      - "tests/test_broker_pipeline.py"
+ai_entry_ids:
+  - "AI-01"
+integrity_confirmation: true
